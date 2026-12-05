@@ -83,7 +83,7 @@ What is partial, needs administrator rights, needs a driver, or is unsupported, 
 | "Free RAM" / RAM booster | Not built on purpose: it only moves pages to the page file and they come straight back | Close or restart the app that is using the memory |
 | Registry cleaner | Not built on purpose: no measurable benefit, real risk of breaking apps | None needed |
 | Driver updater | Not built on purpose: drivers come from Windows Update or the device maker | Windows Update; the maker's support page |
-| Memory leak watch | Only flags steady growth over 30+ minutes while the app is running; can't tell a leak from a legitimately growing cache | Flags say "growing steadily", never "leaking"; restart the app if it keeps climbing |
+| Memory leak watch | Only flags steady growth over 30+ minutes while the app is running; can't tell a leak from a legitimately growing cache | Flags say "possible memory leak" and note it may be a normal growing cache; restart the app if it keeps climbing |
 | App grouping | Heuristic (same name, helper names, child in the parent's folder); a few apps may show as two rows | Expand a row to see every process; Processes page lists them individually |
 | Restart app | Starts the program fresh, without the files or arguments it was opened with | Reopen your files after the restart |
 | App memory history | Kept for 2 days, top 20 apps, one point a minute | Charts show "not enough history yet" until data exists |

@@ -380,7 +380,7 @@ set is the figure Task Manager shows. Measured with `scratchpad/perf.ps1` and `t
 
 ---
 
-## M10 — Power Toolkit: Right Now, Memory, Quick Actions ✅ (leak-watch live check pending)
+## M10 — Power Toolkit: Right Now, Memory, Quick Actions ✅
 
 ### Built
 - **Right Now** (`/right-now`): processes grouped into apps (same name, helper processes, windowless children in the app's folder),
@@ -407,8 +407,9 @@ set is the figure Task Manager shows. Measured with `scratchpad/perf.ps1` and `t
   action now falls back to a UAC prompt for that one command.
 - Bugs found by running it and then fixed: the Clean quick action read the wrong result field; the trend table had 12 rows but only
   8 histories; the table columns ran together; there was a duplicate command-palette key.
+- Leak watch: a test process growing 4 MB every 30 s was flagged after 33 minutes (66.8 MB → 334 MB, ≈ 485 MB/hour, R² 1.00); no other
+  process was flagged. "Close app…" is now offered only for apps with a window (the test process had none).
 - Tests: `tsc` clean, Vitest 55/55, `cargo test --workspace` 124 passed (1 ignored).
 
 ### Pending
-- Leak watch against a real leaking process for 30+ minutes (a test process was started; the result has not been checked yet).
 - Flush DNS UAC path (accept and decline) and Restart Explorer / Close heaviest app, which need someone at the PC.

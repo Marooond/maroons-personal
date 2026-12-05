@@ -126,7 +126,7 @@ function LeakPanel({ apps }: { apps: AppGroup[] }) {
                   format={(v) => f.bytes(v)}
                 />
                 <div className="mt-2 flex gap-1">
-                  {g && !blockedReason(g) && (
+                  {g && g.hasWindow && !g.isWindows && !blockedReason(g) && (
                     <Button size="sm" variant="ghost" onClick={() => void closeApp(g)}>
                       Close app…
                     </Button>
