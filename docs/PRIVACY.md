@@ -14,7 +14,10 @@ Maroon's Personal is local-first. It has **no telemetry, analytics, crash report
 | AI Assistant with an OpenAI-compatible provider (opt-in) | The https base URL you enter (default `https://api.openai.com`) + `/v1/chat/completions` | The previewed, redacted request + your API key header |
 | WebView2 missing at install time | Microsoft's WebView2 bootstrapper | Standard installer download (NSIS/MSI only) |
 
-Launching a game or opening a link from the app hands the URL to Windows; the app itself sends nothing.
+Launching a game or opening a link from the app hands the URL to Windows; the app itself sends nothing. The only built-in web links are
+documentation pages you click on yourself (for example Microsoft's RAMMap page on the Memory page); they open in your default browser.
+
+Quick action **Flush DNS cache** runs Windows' own `ipconfig /flushdns`, which clears a local cache and sends nothing.
 
 ## AI assistant rules
 

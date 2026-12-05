@@ -16,13 +16,14 @@ import type { AppGroup } from "./types";
 
 export type QuickId = "clean" | "bin" | "heaviest" | "explorer" | "dns";
 
+/** Shape of the `start_cleanup_preview` job result (see commands/storage.rs). */
 interface CleanupPreviewResult {
-  previews: { category: { id: string; name: string; tier: string }; available: boolean; files: number; bytes: number }[];
+  categories: { category: { id: string; name: string; tier: string }; available: boolean; files: number; bytes: number }[];
 }
 
 /** The safe-tier categories worth cleaning from a preview (available, non-empty). */
 export function safeCategories(r: CleanupPreviewResult): string[] {
-  return r.previews.filter((p) => p.category.tier === "safe" && p.available && p.files > 0).map((p) => p.category.id);
+  return r.categories.filter((p) => p.category.tier === "safe" && p.available && p.files > 0).map((p) => p.category.id);
 }
 
 export async function runQuick(id: QuickId): Promise<void> {

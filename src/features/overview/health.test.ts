@@ -64,4 +64,20 @@ describe("health checks", () => {
     const c = healthChecks({ disk: disk(40) } as Partial<Sections>, {}, () => empty, now);
     expect(headline(c)).toEqual({ level: "ok", text: "Everything checked looks healthy" });
   });
+
+  it("uses the Memory page's pressure verdict for available RAM", () => {
+    const GB = 1024 ** 3;
+    const r = (value: number) => ({ value, status: "live", source: "test", note: null, sampledAt: now * 1000 });
+    const memory = (level: "enough" | "tight" | "short") => ({
+      total: r(16 * GB),
+      available: r(1.7 * GB),
+      commitPercent: { ...r(70), value: null },
+      pressure: { level, headline: "", evidence: [], cacheCountedAsUsedPercent: 0 },
+    });
+    const tight = healthChecks({ memory: memory("tight") } as unknown as Partial<Sections>, {}, () => empty, now);
+    expect(tight.find((x) => x.id === "available")?.level).toBe("warn");
+    expect(tight.find((x) => x.id === "available")?.evidence).toMatch(/getting tight/);
+    const short = healthChecks({ memory: memory("short") } as unknown as Partial<Sections>, {}, () => empty, now);
+    expect(short.find((x) => x.id === "available")?.level).toBe("crit");
+  });
 });

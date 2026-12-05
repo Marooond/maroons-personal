@@ -55,12 +55,14 @@ export function healthChecks(s: Partial<Sections>, errors: Record<string, string
   }
   if (m?.available.value != null && m.total.value) {
     const pctAvail = (m.available.value / m.total.value) * 100;
+    // Same verdict as the Memory page (backend pressure rules), so the two never disagree.
+    const p = m.pressure?.level;
     out.push({
       id: "available",
-      level: pctAvail < 5 ? "warn" : "ok",
+      level: p === "short" ? "crit" : p === "tight" ? "warn" : p === "enough" ? "ok" : pctAvail < 5 ? "warn" : "ok",
       title: `${f.bytes(m.available.value)} RAM available`,
-      evidence: `${pctAvail.toFixed(0)}% of ${f.bytes(m.total.value)} is free or standby cache`,
-      rule: "Warn when less than 5% is available",
+      evidence: `${pctAvail.toFixed(0)}% of ${f.bytes(m.total.value)} is free or standby cache${p && p !== "enough" ? ` · memory is ${p === "short" ? "short" : "getting tight"}` : ""}`,
+      rule: "Memory page rules: tight below 15% available or 85% commit; short when nearly out and paging hard",
     });
   }
 

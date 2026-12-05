@@ -106,4 +106,5 @@ permissions = [
   "allow-prepare-trim-working-set",
   "allow-prepare-restart-explorer",
   "allow-prepare-flush-dns",
+  "allow-open-help-link",
 ]
