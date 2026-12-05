@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-collector-enabled"
+description = "Enables the set_collector_enabled command without any pre-configured scope."
+commands.allow = ["set_collector_enabled"]
+
+[[permission]]
+identifier = "deny-set-collector-enabled"
+description = "Denies the set_collector_enabled command without any pre-configured scope."
+commands.deny = ["set_collector_enabled"]

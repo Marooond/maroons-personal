@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-delete-layout"
+description = "Enables the delete_layout command without any pre-configured scope."
+commands.allow = ["delete_layout"]
+
+[[permission]]
+identifier = "deny-delete-layout"
+description = "Denies the delete_layout command without any pre-configured scope."
+commands.deny = ["delete_layout"]

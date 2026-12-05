@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prepare-trim-working-set"
+description = "Enables the prepare_trim_working_set command without any pre-configured scope."
+commands.allow = ["prepare_trim_working_set"]
+
+[[permission]]
+identifier = "deny-prepare-trim-working-set"
+description = "Denies the prepare_trim_working_set command without any pre-configured scope."
+commands.deny = ["prepare_trim_working_set"]

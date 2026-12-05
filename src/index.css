@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+/* Design tokens. Values are set per theme below and the accent is injected by
+   lib/theme.ts (checked for WCAG AA against the panel colours). */
+@theme inline {
+  --color-bg: var(--mp-bg);
+  --color-panel: var(--mp-panel);
+  --color-panel-2: var(--mp-panel-2);
+  --color-hover: var(--mp-hover);
+  --color-border: var(--mp-border);
+  --color-text: var(--mp-text);
+  --color-muted: var(--mp-muted);
+  --color-accent: var(--mp-accent);
+  --color-accent-fill: var(--mp-accent-fill);
+  --color-on-accent: var(--mp-on-accent);
+  --color-blue: var(--mp-blue);
+  --color-ok: var(--mp-ok);
+  --color-warn: var(--mp-warn);
+  --color-crit: var(--mp-crit);
+  --font-sans: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, monospace;
+  --radius-panel: 14px;
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --mp-bg: #090d14;
+  --mp-panel: #0f1520;
+  --mp-panel-2: #131b28;
+  --mp-hover: #182233;
+  --mp-border: #1e2a3a;
+  --mp-text: #e6edf5;
+  --mp-muted: #8a98ad;
+  --mp-blue: #3b82f6;
+  --mp-ok: #34d399;
+  --mp-warn: #fbbf24;
+  --mp-crit: #f87171;
+  --mp-accent: #22d3ee;
+  --mp-accent-fill: #22d3ee;
+  --mp-on-accent: #04131a;
+  --mp-glow: 0 0 0 1px color-mix(in srgb, var(--mp-accent) 55%, transparent),
+    0 0 14px color-mix(in srgb, var(--mp-accent) 28%, transparent);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --mp-bg: #f3f5f9;
+  --mp-panel: #ffffff;
+  --mp-panel-2: #f7f9fc;
+  --mp-hover: #eef2f7;
+  --mp-border: #d9e0ea;
+  --mp-text: #101826;
+  --mp-muted: #52607a;
+  --mp-blue: #1d4ed8;
+  --mp-ok: #047857;
+  --mp-warn: #b45309;
+  --mp-crit: #b91c1c;
+  --mp-accent: #0e7490;
+  --mp-accent-fill: #0e7490;
+  --mp-on-accent: #ffffff;
+  --mp-glow: 0 0 0 2px color-mix(in srgb, var(--mp-accent) 45%, transparent);
+}
+
+html {
+  font-size: calc(16px * var(--mp-font-scale, 1));
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--mp-bg);
+  color: var(--mp-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Text the user may want to copy (paths, command lines, logs). */
+.selectable {
+  user-select: text;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--mp-glow);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--mp-border);
+  border-radius: 8px;
+  border: 2px solid var(--mp-bg);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-density="compact"] {
+  --mp-pad: 10px;
+}
+[data-density="comfortable"] {
+  --mp-pad: 16px;
+}
+
+.mp-transition {
+  transition: all 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+
+@keyframes mp-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+.skeleton {
+  background: var(--mp-hover);
+  border-radius: 8px;
+  animation: mp-pulse 1.4s ease-in-out infinite;
+}
+
+/* uPlot: inherit theme */
+.uplot,
+.uplot * {
+  font-family: var(--font-mono);
+}
+.u-legend {
+  display: none;
+}
+
+/* react-grid-layout placeholder in theme colours */
+.react-grid-item.react-grid-placeholder {
+  background: var(--mp-accent) !important;
+  opacity: 0.15 !important;
+  border-radius: 14px;
+}
+.react-grid-item > .react-resizable-handle::after {
+  border-color: var(--mp-muted) !important;
+}
+
+.demo-watermark {
+  position: fixed;
+  inset: auto 12px 12px auto;
+  z-index: 60;
+  pointer-events: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mp-warn) 18%, transparent);
+  border: 1px solid var(--mp-warn);
+  color: var(--mp-warn);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prepare-undo-run"
+description = "Enables the prepare_undo_run command without any pre-configured scope."
+commands.allow = ["prepare_undo_run"]
+
+[[permission]]
+identifier = "deny-prepare-undo-run"
+description = "Denies the prepare_undo_run command without any pre-configured scope."
+commands.deny = ["prepare_undo_run"]

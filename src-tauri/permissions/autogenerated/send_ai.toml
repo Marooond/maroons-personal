@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-send-ai"
+description = "Enables the send_ai command without any pre-configured scope."
+commands.allow = ["send_ai"]
+
+[[permission]]
+identifier = "deny-send-ai"
+description = "Denies the send_ai command without any pre-configured scope."
+commands.deny = ["send_ai"]

@@ -1,0 +1,108 @@
+[workspace]
+members = ["crates/*"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.lints.cargo]
+# Shared dependency versions are declared up front for crates added in later milestones.
+unused_workspace_dependencies = "allow"
+
+[workspace.dependencies]
+mp-core = { path = "crates/core" }
+mp-collectors = { path = "crates/collectors" }
+mp-store = { path = "crates/store" }
+mp-actions = { path = "crates/actions" }
+mp-automation = { path = "crates/automation" }
+mp-alerts = { path = "crates/alerts" }
+mp-ai = { path = "crates/ai" }
+mp-settings = { path = "crates/settings" }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+parking_lot = "0.12"
+rand = "0.9"
+blake3 = "1.8"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+rusqlite = { version = "0.37", features = ["bundled", "backup"] }
+sysinfo = "0.37"
+wmi = "0.17"
+windows = "0.61"
+nvml-wrapper = "0.11"
+trash = "5"
+dirs = "6"
+regex = "1"
+glob = "0.3"
+tempfile = "3"
+
+[package]
+name = "maroons-personal"
+version.workspace = true
+edition.workspace = true
+description = "Maroon's Personal - PC Control Centre"
+default-run = "maroons-personal"
+
+[lib]
+name = "maroons_personal_lib"
+crate-type = ["rlib"]
+# Logic lives in crates/* and is tested there. The app crate links the dialog
+# plugin, whose TaskDialogIndirect import needs the Common Controls v6 manifest
+# that only the real binary embeds, so a test harness here cannot start.
+test = false
+doctest = false
+
+[[bin]]
+name = "maroons-personal"
+path = "src/main.rs"
+test = false
+
+[build-dependencies]
+tauri-build = { version = "2.5", features = [] }
+
+[dependencies]
+tauri = { version = "2.9", features = ["tray-icon", "image-png"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-global-shortcut = "2"
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+tracing-appender = "0.2"
+anyhow.workspace = true
+parking_lot.workspace = true
+mp-core.workspace = true
+mp-collectors.workspace = true
+mp-store.workspace = true
+mp-settings.workspace = true
+mp-actions.workspace = true
+mp-automation.workspace = true
+mp-alerts.workspace = true
+mp-reports = { path = "crates/reports" }
+mp-ai.workspace = true
+ureq = { version = "2", features = ["json"] }
+keyring = { version = "3", features = ["windows-native"] }
+notify = "8"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { workspace = true, features = ["Win32_System_Com", "Win32_UI_Shell"] }
+base64 = "0.22"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "unwind"
+strip = true
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-elevation"
+description = "Enables the get_elevation command without any pre-configured scope."
+commands.allow = ["get_elevation"]
+
+[[permission]]
+identifier = "deny-get-elevation"
+description = "Denies the get_elevation command without any pre-configured scope."
+commands.deny = ["get_elevation"]

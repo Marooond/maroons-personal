@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prepare-import-settings"
+description = "Enables the prepare_import_settings command without any pre-configured scope."
+commands.allow = ["prepare_import_settings"]
+
+[[permission]]
+identifier = "deny-prepare-import-settings"
+description = "Denies the prepare_import_settings command without any pre-configured scope."
+commands.deny = ["prepare_import_settings"]

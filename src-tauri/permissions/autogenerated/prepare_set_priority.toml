@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prepare-set-priority"
+description = "Enables the prepare_set_priority command without any pre-configured scope."
+commands.allow = ["prepare_set_priority"]
+
+[[permission]]
+identifier = "deny-prepare-set-priority"
+description = "Denies the prepare_set_priority command without any pre-configured scope."
+commands.deny = ["prepare_set_priority"]

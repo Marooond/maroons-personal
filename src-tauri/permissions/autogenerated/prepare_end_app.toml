@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prepare-end-app"
+description = "Enables the prepare_end_app command without any pre-configured scope."
+commands.allow = ["prepare_end_app"]
+
+[[permission]]
+identifier = "deny-prepare-end-app"
+description = "Denies the prepare_end_app command without any pre-configured scope."
+commands.deny = ["prepare_end_app"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-heaviest-app"
+description = "Enables the get_heaviest_app command without any pre-configured scope."
+commands.allow = ["get_heaviest_app"]
+
+[[permission]]
+identifier = "deny-get-heaviest-app"
+description = "Denies the get_heaviest_app command without any pre-configured scope."
+commands.deny = ["get_heaviest_app"]

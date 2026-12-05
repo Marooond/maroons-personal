@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-latest"
+description = "Enables the get_latest command without any pre-configured scope."
+commands.allow = ["get_latest"]
+
+[[permission]]
+identifier = "deny-get-latest"
+description = "Denies the get_latest command without any pre-configured scope."
+commands.deny = ["get_latest"]

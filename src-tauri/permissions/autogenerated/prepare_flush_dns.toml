@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prepare-flush-dns"
+description = "Enables the prepare_flush_dns command without any pre-configured scope."
+commands.allow = ["prepare_flush_dns"]
+
+[[permission]]
+identifier = "deny-prepare-flush-dns"
+description = "Denies the prepare_flush_dns command without any pre-configured scope."
+commands.deny = ["prepare_flush_dns"]

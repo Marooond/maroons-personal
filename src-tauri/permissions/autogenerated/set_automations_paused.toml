@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-automations-paused"
+description = "Enables the set_automations_paused command without any pre-configured scope."
+commands.allow = ["set_automations_paused"]
+
+[[permission]]
+identifier = "deny-set-automations-paused"
+description = "Denies the set_automations_paused command without any pre-configured scope."
+commands.deny = ["set_automations_paused"]
