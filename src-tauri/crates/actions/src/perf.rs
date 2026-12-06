@@ -459,4 +459,31 @@ mod tests {
         println!("legion supported: {}", legion_supported());
         println!("helper: {:?}", helper_state());
     }
+
+    /// Writes the generated install/uninstall scripts for a syntax check:
+    /// `cargo test -p mp-actions perf::tests::dump_scripts -- --ignored`
+    #[test]
+    #[ignore]
+    fn dump_scripts() {
+        let dir = std::env::temp_dir();
+        std::fs::write(dir.join("mp-install.ps1"), install_script(r"C:\x\h.ps1", "ABC", r"PC\user")).unwrap();
+        std::fs::write(dir.join("mp-uninstall.ps1"), uninstall_script()).unwrap();
+        std::fs::write(dir.join("mp-helper.ps1"), HELPER_SCRIPT).unwrap();
+    }
+
+    /// Switches the Windows power mode and puts it back (no admin):
+    /// `cargo test -p mp-actions perf::tests::power_mode_round_trip -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn power_mode_round_trip() {
+        let before = power_mode_guid().unwrap();
+        let target = if PowerMode::from_guid(&before) == Some(PowerMode::Balanced) { PowerMode::BestPerformance } else { PowerMode::Balanced };
+        set_power_mode(target).unwrap();
+        let during = power_mode().unwrap();
+        set_power_mode_guid(&before).unwrap();
+        let after = power_mode_guid().unwrap();
+        println!("before {before} -> set {target:?} -> read {during:?} -> restored {after}");
+        assert_eq!(during, Some(target));
+        assert_eq!(after.to_lowercase(), before.to_lowercase());
+    }
 }
