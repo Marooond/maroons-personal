@@ -102,10 +102,18 @@ pub fn run() {
                 // A restore point still saved here means the app did not quit
                 // cleanly last time: put the original performance settings back.
                 let st = state.clone();
-                std::thread::spawn(move || match commands::perf::restore(&st) {
-                    Ok(true) => tracing::info!("performance settings restored after an unclean exit"),
-                    Ok(false) => {}
-                    Err(e) => tracing::warn!("restore at start-up: {e}"),
+                let h = handle.clone();
+                std::thread::spawn(move || {
+                    match commands::performance::revert_on_exit(&h, &st) {
+                        Ok(true) => tracing::info!("profile reverted after an unclean exit"),
+                        Ok(false) => {}
+                        Err(e) => tracing::warn!("profile revert at start-up: {e}"),
+                    }
+                    match commands::perf::restore(&st) {
+                        Ok(true) => tracing::info!("performance settings restored after an unclean exit"),
+                        Ok(false) => {}
+                        Err(e) => tracing::warn!("restore at start-up: {e}"),
+                    }
                 });
             }
             overlay::apply_hotkeys(&handle, &state.settings());
@@ -249,6 +257,11 @@ pub fn run() {
             // app has no lasting effect once it is closed.
             if let tauri::RunEvent::Exit = event {
                 let st = app.state::<Arc<AppState>>();
+                match commands::performance::revert_on_exit(app, &st) {
+                    Ok(true) => tracing::info!("profile reverted on exit"),
+                    Ok(false) => {}
+                    Err(e) => tracing::warn!("profile revert on exit: {e}"),
+                }
                 match commands::perf::restore(&st) {
                     Ok(true) => tracing::info!("performance settings restored on exit"),
                     Ok(false) => {}

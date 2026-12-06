@@ -21,6 +21,7 @@ interface Profile {
   builtin: boolean;
   description: string;
   powerScheme: string | null;
+  perfMode: "quiet" | "balanced" | "performance" | null;
   polling: "normal" | "saver";
   priorities: { exe: string; priority: string }[];
 }
@@ -162,11 +163,12 @@ function Live() {
 function ProfileEditor({ schemes, onSaved }: { schemes: Scheme[]; onSaved: () => void }) {
   const [name, setName] = useState("");
   const [scheme, setScheme] = useState<string>("");
+  const [mode, setMode] = useState<string>("");
   const [polling, setPolling] = useState<"normal" | "saver">("normal");
   const [rules, setRules] = useState<{ exe: string; priority: string }[]>([]);
   const save = async () => {
     try {
-      await invoke("save_profile", { profile: { id: "", name, builtin: false, description: "Custom profile", powerScheme: scheme || null, polling, priorities: rules.filter((r) => r.exe.trim()) } });
+      await invoke("save_profile", { profile: { id: "", name, builtin: false, description: "Custom profile", powerScheme: scheme || null, perfMode: mode || null, polling, priorities: rules.filter((r) => r.exe.trim()) } });
       toast.success(`Saved profile “${name}”`);
       setName("");
       setRules([]);
@@ -181,6 +183,13 @@ function ProfileEditor({ schemes, onSaved }: { schemes: Scheme[]; onSaved: () =>
       <div className="flex flex-wrap items-end gap-2">
         <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} className="w-44" />
         <Select label="Power plan" value={scheme} onChange={setScheme} options={[{ value: "", label: "Leave unchanged" }, ...schemes.map((s) => ({ value: s.guid, label: s.name }))]} className="w-44" />
+        <Select
+          label="Performance mode"
+          value={mode}
+          onChange={setMode}
+          options={[{ value: "", label: "Leave unchanged" }, { value: "quiet", label: "Quiet" }, { value: "balanced", label: "Balanced" }, { value: "performance", label: "Performance" }]}
+          className="w-44"
+        />
         <Select label="App monitoring" value={polling} onChange={setPolling} options={[{ value: "normal", label: "Normal" }, { value: "saver", label: "Battery saver" }]} className="w-40" />
       </div>
       <div className="mt-2 space-y-2">
@@ -242,8 +251,8 @@ function Profiles() {
       }
     >
       <p className="mb-3 text-xs text-muted">
-        A profile only switches the Windows power plan (documented API), this app's own monitoring rate, and the priority of programs you choose. Power plans on this PC: {v.schemes.map((s) => s.name).join(", ") || "none found"}.
-        Windows 11's power mode slider has no documented API and is left to Windows Settings.
+        A profile only switches the performance mode (see Performance modes), the Windows power plan, this app's own monitoring rate, and the priority of programs you choose. Power plans on this PC: {v.schemes.map((s) => s.name).join(", ") || "none found"}.
+        Everything is put back when you revert or quit the app. Give a game a profile in the Game Centre to switch it automatically while you play.
       </p>
       {v.active && (
         <div className="mb-3 rounded-xl border border-accent/40 bg-accent/5 p-3 text-xs">

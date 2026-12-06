@@ -43,7 +43,7 @@ impl Mode {
             Mode::Performance => ThermalMode::Performance,
         }
     }
-    fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             Mode::Quiet => "Quiet",
             Mode::Balanced => "Balanced",
@@ -165,24 +165,87 @@ fn save_restore_point(state: &AppState) -> Result<(), AppError> {
     state.store.set_json(RESTORE_KEY, &r).map_err(internal)
 }
 
+/// Switches to `mode` (saving the original first, so quitting puts it back).
+/// Returns a short description of what changed and the helper's status.
+pub fn apply_mode(state: &AppState, mode: Mode) -> Result<(String, Value), AppError> {
+    save_restore_point(state)?;
+    perf::set_power_mode(mode.power())?;
+    let mut done = vec![format!("Windows power mode: {}", mode.power().label())];
+    let mut thermal = Value::Null;
+    if perf::helper_state().installed {
+        let s = perf::request("set_mode", Some(mode.thermal()), Duration::from_secs(15))?;
+        if s["mode"].as_u64() != Some(mode.thermal().code() as u64) {
+            return Err(AppError::Internal(format!("The laptop reported thermal mode {} after the change", s["mode"])));
+        }
+        done.push(format!("Legion mode: {}", mode.thermal().label()));
+        thermal = s;
+    }
+    state.store.set_json(MODE_KEY, &mode).map_err(internal)?;
+    Ok((done.join(", "), thermal))
+}
+
+/// The performance mode as it is now, so a profile can put it back exactly.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModeSnapshot {
+    pub power_guid: Option<String>,
+    pub thermal: Option<u32>,
+    pub mode: Option<Mode>,
+}
+
+pub fn snapshot(state: &AppState) -> ModeSnapshot {
+    ModeSnapshot {
+        power_guid: perf::power_mode_guid().ok(),
+        thermal: if perf::helper_state().installed { thermal_now() } else { None },
+        mode: state.store.get_json(MODE_KEY).ok().flatten(),
+    }
+}
+
+/// A readable name for the current mode (for before/after previews).
+pub fn current_label(state: &AppState) -> String {
+    if let Some(m) = state.store.get_json::<Mode>(MODE_KEY).ok().flatten() {
+        return m.label().into();
+    }
+    match perf::power_mode() {
+        Ok(Some(p)) => format!("Windows: {}", p.label()),
+        _ => "Custom".into(),
+    }
+}
+
+pub fn put_back(state: &AppState, s: &ModeSnapshot) -> Result<(), AppError> {
+    let mut errors = Vec::new();
+    if let Some(g) = &s.power_guid {
+        if let Err(e) = perf::set_power_mode_guid(g) {
+            errors.push(e.to_string());
+        }
+    }
+    if let Some(code) = s.thermal.and_then(|c| ThermalMode::from_code(c as i64)) {
+        if perf::helper_state().installed {
+            if let Err(e) = perf::request("set_mode", Some(code), Duration::from_secs(15)) {
+                errors.push(e.to_string());
+            }
+        }
+    }
+    match s.mode {
+        Some(m) => state.store.set_json(MODE_KEY, &m).map_err(internal)?,
+        None => {
+            // No mode was chosen before, so this is the original state again.
+            state.store.delete_key(MODE_KEY).map_err(internal)?;
+            state.store.delete_key(RESTORE_KEY).map_err(internal)?;
+        }
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(AppError::Internal(errors.join("; ")))
+    }
+}
 pub fn execute(state: &AppState, name: &str, payload: &Value) -> Result<(String, Value), AppError> {
     match name {
         "perf_mode" => {
             let mode: Mode = serde_json::from_value(payload["mode"].clone()).map_err(|e| AppError::Invalid(e.to_string()))?;
-            save_restore_point(state)?;
-            perf::set_power_mode(mode.power())?;
-            let mut done = vec![format!("Windows power mode: {}", mode.power().label())];
-            let mut thermal = Value::Null;
-            if perf::helper_state().installed {
-                let s = perf::request("set_mode", Some(mode.thermal()), Duration::from_secs(15))?;
-                if s["mode"].as_u64() != Some(mode.thermal().code() as u64) {
-                    return Err(AppError::Internal(format!("The laptop reported thermal mode {} after the change", s["mode"])));
-                }
-                done.push(format!("Legion mode: {}", mode.thermal().label()));
-                thermal = s;
-            }
-            state.store.set_json(MODE_KEY, &mode).map_err(internal)?;
-            Ok((format!("{} mode on ({})", mode.label(), done.join(", ")), json!({ "mode": mode, "status": thermal })))
+            let (done, thermal) = apply_mode(state, mode)?;
+            Ok((format!("{} mode on ({done})", mode.label()), json!({ "mode": mode, "status": thermal })))
         }
         "perf_restore" => {
             restore(state)?;

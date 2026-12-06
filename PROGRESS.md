@@ -451,6 +451,12 @@ set is the figure Task Manager shows. Measured with `scratchpad/perf.ps1` and `t
   exiting ~8 s after the page closes). Removable from the page; an outdated copy is flagged with a Reinstall button.
 - Zero lasting effect: the state before the first switch is saved; quitting restores it; after a crash or shutdown it is restored at
   the next start.
+- Profiles (Performance page and per-game "Profile while playing") now include a performance mode. The built-in Quiet / Balanced /
+  Performance profiles use the Balanced plan plus the matching mode, because on this PC only the Balanced plan exists, so the old
+  High performance / Power saver plans changed nothing. A game with the Performance profile switches the laptop to Performance mode
+  while it runs and back afterwards.
+- Fixed: an applied profile (power plan, priorities) used to outlast the app. It is now reverted on quit and, after an unclean
+  exit, at the next start, the same as performance modes.
 ### Verified on Maroon's PC (Legion Slim 5 16APH8)
 - Power mode round trip without admin: Best performance → Balanced (read back) → Best performance (`power_mode_round_trip`).
 - Helper installed through the UAC prompt (twice: first install and the update to the newer fan source). The task exists with no
@@ -459,5 +465,7 @@ set is the figure Task Manager shows. Measured with `scratchpad/perf.ps1` and `t
   `watch`: 6 readings in 14 s with fans falling 4,300 → 3,300 RPM as the CPU cooled (`helper_end_to_end`).
 - Tests: Rust `perf` (5 + 3 ignored live checks), Vitest `perf/model` (3).
 ### Not yet verified
+- Applying a profile with a performance mode from the page or by starting a game (compiles; the mode functions it calls were
+  verified above).
 - Restore on quit from the tray, and removing the helper from the page (both need clicks in the app; the functions they call were
   verified above).
