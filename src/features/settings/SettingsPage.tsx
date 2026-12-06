@@ -85,6 +85,11 @@ function Startup({ s, update }: { s: Settings; update: (p: Partial<Settings>) =>
         <Toggle label="Closing the window keeps the app in the tray" description="Monitoring keeps running at background intervals. Quit from the tray menu." checked={s.closeToTray} onChange={(v) => update({ closeToTray: v })} />
         <Toggle label="Restore the last page on start" checked={s.restoreLastPage} onChange={(v) => update({ restoreLastPage: v })} />
       </div>
+      <p className="mt-4 rounded-xl bg-panel-2 p-3 text-xs text-muted">
+        <span className="font-semibold text-text">When you Quit, the app has no effect on your PC.</span> It installs no services, drivers or scheduled tasks and leaves no
+        background process behind. Only these stay: your history and settings in the data folder, the login entry if "Launch at login" is on, and Windows settings you
+        changed on purpose here (for example a power plan or an app's GPU), which stay until you change them back.
+      </p>
     </Panel>
   );
 }

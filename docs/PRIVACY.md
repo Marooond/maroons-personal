@@ -27,3 +27,16 @@ Quick action **Flush DNS cache** runs Windows' own `ipconfig /flushdns`, which c
   prompt text contains no personal names.
 - The assistant cannot run commands or change settings. Its suggestions are limited to buttons that open pages in this app.
 - Requests are logged locally with provider, URL and size only (not the content, never the key).
+
+## When the app is not running
+
+Quitting (tray menu → Quit) stops everything. The app installs **no services, drivers or scheduled tasks** and leaves **no background
+process** behind (checked on the reference PC: after the app stopped, none of its processes, including its WebView2 helpers, remained, and
+there were no services, scheduled tasks, Run-key or Startup-folder entries, or drivers). Closing the window with X only hides it to the tray
+while "Closing the window keeps the app in the tray" is on; the first time, a notification says so.
+
+What stays after quitting:
+- History and settings in `%LOCALAPPDATA%\MaroonsPersonal`.
+- A login entry, only if you turned on Launch at login (off by default).
+- Windows settings you changed on purpose through the app (for example a power plan or an app's GPU preference). These are ordinary
+  Windows settings and stay until you change them back.

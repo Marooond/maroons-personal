@@ -12,7 +12,30 @@ mod tray;
 use parking_lot::{Mutex, RwLock};
 use state::AppState;
 use std::sync::Arc;
-use tauri::{Manager, WindowEvent};
+use tauri::{Emitter, Manager, WindowEvent};
+
+/// The first time the window is hidden to the tray, say so: the app is still
+/// running, and how to stop it completely. Shown once, then remembered.
+fn tray_hint_once(app: &tauri::AppHandle, state: &AppState) {
+    let mut s = state.settings();
+    if s.tray_hint_shown {
+        return;
+    }
+    s.tray_hint_shown = true;
+    if let Err(e) = state.store.set_json("settings", &s) {
+        tracing::warn!("could not save tray hint flag: {e:#}");
+        return;
+    }
+    *state.settings.write() = s;
+    let _ = app.emit("settings-changed", ());
+    use tauri_plugin_notification::NotificationExt;
+    let _ = app
+        .notification()
+        .builder()
+        .title("Still running in the tray")
+        .body("Maroon's Personal keeps monitoring from the tray. To stop it completely, right-click the tray icon and choose Quit. Change this in Settings → Startup.")
+        .show();
+}
 
 pub fn run() {
     logging::init();
@@ -90,6 +113,7 @@ pub fn run() {
                     if st.settings.read().close_to_tray {
                         api.prevent_close();
                         let _ = window.hide();
+                        tray_hint_once(window.app_handle(), &st);
                     }
                 }
             }
@@ -189,6 +213,8 @@ pub fn run() {
             commands::ai::cancel_ai,
             commands::ai::send_ai,
             commands::toolkit::get_leak_watch,
+            commands::gpu::get_dual_gpu,
+            commands::gpu::prepare_gpu_prefs,
             commands::toolkit::get_app_usage,
             commands::toolkit::get_heaviest_app,
             commands::toolkit::prepare_end_app,

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prepare-gpu-prefs"
+description = "Enables the prepare_gpu_prefs command without any pre-configured scope."
+commands.allow = ["prepare_gpu_prefs"]
+
+[[permission]]
+identifier = "deny-prepare-gpu-prefs"
+description = "Denies the prepare_gpu_prefs command without any pre-configured scope."
+commands.deny = ["prepare_gpu_prefs"]

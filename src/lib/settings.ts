@@ -14,6 +14,7 @@ export interface Settings {
   launchAtLogin: boolean;
   startMinimized: boolean;
   closeToTray: boolean;
+  trayHintShown: boolean;
   restoreLastPage: boolean;
   lastPage: string;
   intervals: {
@@ -67,6 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   launchAtLogin: false,
   startMinimized: false,
   closeToTray: true,
+  trayHintShown: false,
   restoreLastPage: true,
   lastPage: "/",
   intervals: { fastMs: 1000, mediumMs: 2000, slowMs: 30000, backgroundFastMs: 5000, backgroundMediumMs: 10000, backgroundSlowMs: 120000 },

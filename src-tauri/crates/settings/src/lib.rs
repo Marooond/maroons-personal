@@ -17,6 +17,8 @@ pub struct Settings {
     pub launch_at_login: bool,
     pub start_minimized: bool,
     pub close_to_tray: bool,
+    /// Set after the one-time "still running in the tray" notice has been shown.
+    pub tray_hint_shown: bool,
     pub restore_last_page: bool,
     pub last_page: String,
 
@@ -119,6 +121,7 @@ impl Default for Settings {
             launch_at_login: false,
             start_minimized: false,
             close_to_tray: true,
+            tray_hint_shown: false,
             restore_last_page: true,
             last_page: "/".into(),
             intervals: IntervalSettings::default(),

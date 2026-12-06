@@ -8,6 +8,7 @@ pub mod automation;
 pub mod core;
 pub mod data;
 pub mod games;
+pub mod gpu;
 pub mod hardware;
 pub mod network;
 pub mod performance;
