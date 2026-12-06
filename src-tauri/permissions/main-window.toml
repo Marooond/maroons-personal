@@ -50,6 +50,7 @@ permissions = [
   "allow-prepare-undo-removal",
   "allow-get-undone-removals",
   "allow-get-safety-net",
+  "allow-get-old-downloads",
   "allow-prepare-safety-net",
   "allow-get-network-details",
   "allow-get-connections",

@@ -483,10 +483,13 @@ set is the figure Task Manager shows. Measured with `scratchpad/perf.ps1` and `t
   *Put back…* and *Empty…*; runs older than 7 days are emptied at the next start and logged.
 - Fixed: such files used to be reported as "in use or locked" after the bin refused them.
 - History now includes duplicate deletions (`files.delete`), not only cleanups.
+- **Review tier**: old installers, disk images and archives in Downloads (30 days to 1 year unchanged; Downloads found through its
+  known-folder ID, so a moved Downloads folder works). Nothing is pre-selected; selected files go to the Recycle Bin and can be undone.
+  Cloud placeholders are skipped.
 ### Verified
 - Rust `safetynet` tests: move in → listed → collision refused → restored byte-identical (100 kB pattern), purge deletes only
   listed files and refuses `../` run ids, bin limits read for the system drive. Live (ignored) test: a file recycled to the real
   Recycle Bin and put back with identical bytes.
-- Vitest `storage/undo` (which history entries offer Undo).
+- Vitest `storage/undo` (which history entries offer Undo). Rust `old_downloads` test: only old installers and archives are listed.
 ### Not yet verified
 - The Undo and Safety Net buttons in the running app (need clicks; the functions they call are tested above).

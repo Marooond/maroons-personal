@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { ChevronRight, Copy, FolderOpen, FolderSearch, HardDrive, Play, Plus, Square, Trash2, Undo2, X } from "lucide-react";
 import { Page, PageHeader } from "@/components/PageHeader";
-import { Bar, Button, Input, Panel, TabPanel, Tabs, Toggle, Tip, cx, toneFor } from "@/components/ui";
+import { Bar, Button, Input, Panel, Select, TabPanel, Tabs, Toggle, Tip, cx, toneFor } from "@/components/ui";
 import { StatusChip } from "@/components/Provenance";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { errorMessage, invoke, inTauri } from "@/lib/ipc";
@@ -605,6 +605,7 @@ function Cleanup() {
           </div>
         )}
       </Panel>
+      <ReviewDownloads onChange={refreshAll} />
       <Panel title="Recycle Bin">
         <RecycleBin onEmpty={emptyBin} />
       </Panel>
@@ -639,6 +640,80 @@ function Cleanup() {
 }
 
 
+interface ReviewFile {
+  path: string;
+  size: number;
+  modified: number;
+  kind: string;
+}
+
+/** Review tier: old installers and archives in Downloads. Nothing is pre-selected. */
+function ReviewDownloads({ onChange }: { onChange: () => void }) {
+  const [days, setDays] = useState("90");
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const q = useQuery({
+    queryKey: ["old-downloads", days],
+    queryFn: () => invoke<{ folder: string; count: number; bytes: number; files: ReviewFile[] }>("get_old_downloads", { days: Number(days) }),
+    enabled: inTauri,
+  });
+  const files = q.data?.files ?? [];
+  const chosen = files.filter((x) => sel.has(x.path));
+  const remove = async () => {
+    const r = await runAction(() => invoke<Issued>("prepare_delete_files", { paths: chosen.map((x) => x.path), permanent: false }), { confirmLabel: "Move to Recycle Bin" });
+    if (r) {
+      setSel(new Set());
+      void q.refetch();
+      onChange();
+    }
+  };
+  const toggle = (p: string) => setSel((s) => (s.has(p) ? new Set([...s].filter((x) => x !== p)) : new Set([...s, p])));
+  return (
+    <Panel
+      title="Review: old installers and archives in Downloads"
+      actions={<Select label="Not changed for" value={days} onChange={(v) => (setDays(v), setSel(new Set()))} options={[{ value: "30", label: "30 days" }, { value: "90", label: "90 days" }, { value: "180", label: "6 months" }, { value: "365", label: "1 year" }]} className="w-32" />}
+    >
+      <p className="mb-2 text-xs text-muted">
+        Setup files, disk images and archives you probably already used. Nothing is selected for you: tick what you no longer need. Files go to the Recycle Bin and can be put back from the history below.
+      </p>
+      {q.isLoading ? (
+        <LoadingBlock rows={3} />
+      ) : q.error ? (
+        <ErrorState message={errorMessage(q.error)} onRetry={() => void q.refetch()} />
+      ) : !files.length ? (
+        <p className="text-sm text-muted">Nothing like that older than {days} days in {q.data?.folder}.</p>
+      ) : (
+        <>
+          <ul className="max-h-72 space-y-1 overflow-y-auto text-xs">
+            {files.map((x) => (
+              <li key={x.path} className="flex items-center gap-2 rounded-lg px-1 py-0.5 hover:bg-panel-2">
+                <input type="checkbox" aria-label={`Select ${x.path}`} checked={sel.has(x.path)} onChange={() => toggle(x.path)} />
+                <span className="w-20 shrink-0 text-muted">{x.kind}</span>
+                <span className="selectable min-w-0 flex-1 truncate" title={x.path}>
+                  {x.path}
+                </span>
+                <span className="whitespace-nowrap text-muted">{f.ago(x.modified)}</span>
+                <span className="num w-20 whitespace-nowrap text-right">{f.bytes(x.size)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+            <span className="text-muted">
+              {f.num(q.data!.count)} file(s), {f.bytes(q.data!.bytes)}
+              {q.data!.count > files.length ? ` (largest ${files.length} shown)` : ""}
+            </span>
+            <div className="flex-1" />
+            <span>
+              Selected: <span className="num font-semibold">{f.bytes(chosen.reduce((a, x) => a + x.size, 0))}</span>
+            </span>
+            <Button variant="primary" disabled={!chosen.length} onClick={() => void remove()} icon={<Trash2 className="size-4" />}>
+              Move selected to Recycle Bin…
+            </Button>
+          </div>
+        </>
+      )}
+    </Panel>
+  );
+}
 function SafetyNet({ onChange }: { onChange: () => void }) {
   const q = useQuery({ queryKey: ["safety-net"], queryFn: () => invoke<{ id: string; drive: string; created: number; files: number; bytes: number }[]>("get_safety_net"), enabled: inTauri });
   const runs = (q.data ?? []).filter((r) => r.files > 0);

@@ -18,6 +18,14 @@ list, and files go to the **Recycle Bin** unless you tick "Delete permanently".
 
 Cookies, passwords and browsing history are never touched. Cookie and password files are never deleted.
 
+## Review tier (nothing pre-selected)
+
+| Finding | Where | Rule | What you lose |
+|---|---|---|---|
+| Old installers and archives | your Downloads folder (wherever it is) | `.exe .msi .msix .appx` installers, `.iso .img` images, `.zip .7z .rar .tar .gz .xz .bz2` archives not changed for the chosen time | the file; re-download it if you need it again |
+
+You tick each file. They go to the Recycle Bin and can be undone.
+
 ## Never touched
 
 Registry "cleaning", `C:\Windows` (except `C:\Windows\Temp`), `System32`, `SysWOW64`, `WinSxS`, the driver store, `servicing`,

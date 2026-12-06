@@ -260,6 +260,37 @@ pub fn run(previews: &[CategoryPreview], chosen: &[String], permanent: bool) -> 
     rep
 }
 
+/// A file in the Review tier: never pre-selected; the user picks each one.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewFile {
+    pub path: String,
+    pub size: u64,
+    pub modified: i64,
+    pub kind: &'static str,
+}
+
+/// What a Downloads file is, by extension (None: not an installer or archive).
+pub fn download_kind(path: &std::path::Path) -> Option<&'static str> {
+    let ext = path.extension()?.to_string_lossy().to_ascii_lowercase();
+    match ext.as_str() {
+        "exe" | "msi" | "msix" | "msixbundle" | "appx" | "appxbundle" => Some("Installer"),
+        "iso" | "img" => Some("Disk image"),
+        "zip" | "7z" | "rar" | "tar" | "gz" | "tgz" | "xz" | "bz2" => Some("Archive"),
+        _ => None,
+    }
+}
+
+/// Installers, disk images and archives in `dir` not modified for `days` days,
+/// largest first. Cloud placeholders are skipped (never downloaded by a scan).
+pub fn old_downloads(dir: &std::path::Path, days: u32, cancel: &AtomicBool) -> Vec<ReviewFile> {
+    let mut v: Vec<ReviewFile> = list_files(dir, true, Some(days as i64 * 86_400_000), cancel)
+        .into_iter()
+        .filter_map(|(p, size, modified)| Some(ReviewFile { kind: download_kind(&p)?, path: p.display().to_string(), size, modified }))
+        .collect();
+    v.sort_by(|a, b| b.size.cmp(&a.size));
+    v
+}
 /// Recycle Bin size across all drives (SHQueryRecycleBinW).
 pub fn recycle_bin() -> Option<(u64, u64)> {
     use windows_sys::Win32::UI::Shell::{SHQueryRecycleBinW, SHQUERYRBINFO};
@@ -344,6 +375,19 @@ mod tests {
         assert!(rep.measured_free_space_change.is_some());
     }
 
+    #[test]
+    fn old_downloads_lists_only_old_installers_and_archives() {
+        let d = tempfile::tempdir().unwrap();
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(40 * 86_400);
+        for (name, age) in [("setup.exe", old), ("photos.zip", old), ("notes.txt", old), ("new.msi", std::time::SystemTime::now())] {
+            let p = d.path().join(name);
+            std::fs::write(&p, vec![0u8; 10]).unwrap();
+            std::fs::File::options().write(true).open(&p).unwrap().set_modified(age).unwrap();
+        }
+        let mut names: Vec<_> = old_downloads(d.path(), 30, &AtomicBool::new(false)).into_iter().map(|f| (std::path::Path::new(&f.path).file_name().unwrap().to_string_lossy().to_string(), f.kind)).collect();
+        names.sort();
+        assert_eq!(names, vec![("photos.zip".to_string(), "Archive"), ("setup.exe".to_string(), "Installer")]);
+    }
     #[test]
     fn age_filter_applies() {
         let d = tempfile::tempdir().unwrap();

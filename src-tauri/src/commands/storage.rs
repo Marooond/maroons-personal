@@ -229,6 +229,21 @@ pub fn execute_cleanup(state: &AppState, payload: &Value) -> Result<(String, Val
     Ok((summary, serde_json::to_value(&rep)?))
 }
 
+// ---- review tier -------------------------------------------------------------------------
+
+/// Old installers, disk images and archives in Downloads (Review tier: nothing pre-selected).
+#[tauri::command]
+pub async fn get_old_downloads(days: u32) -> Result<Value, AppError> {
+    let days = days.clamp(7, 3650);
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = mp_actions::paths::downloads_dir().ok_or_else(|| AppError::NotFound("Your Downloads folder was not found".into()))?;
+        let files = cleanup::old_downloads(&dir, days, &std::sync::atomic::AtomicBool::new(false));
+        let (count, bytes) = (files.len(), files.iter().map(|f| f.size).sum::<u64>());
+        Ok(json!({ "folder": dir, "days": days, "count": count, "bytes": bytes, "files": files.into_iter().take(500).collect::<Vec<_>>() }))
+    })
+    .await
+    .map_err(internal)?
+}
 // ---- Recycle Bin -------------------------------------------------------------------------
 
 #[tauri::command]

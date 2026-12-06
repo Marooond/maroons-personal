@@ -185,6 +185,7 @@ pub fn run() {
             commands::storage::prepare_undo_removal,
             commands::storage::get_undone_removals,
             commands::storage::get_safety_net,
+            commands::storage::get_old_downloads,
             commands::storage::prepare_safety_net,
             commands::network::get_network_details,
             commands::network::get_connections,
