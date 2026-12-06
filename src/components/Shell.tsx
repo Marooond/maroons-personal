@@ -1,3 +1,4 @@
+import { runQuick, useTrayQuick } from "@/features/toolkit/QuickActions";
 import { useEffect, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowUp, Bell, ChevronsLeft, ChevronsRight, FileText, FolderOpen, Moon, Search, Shield, ShieldCheck, Sun, Thermometer } from "lucide-react";
@@ -12,7 +13,7 @@ import * as f from "@/lib/format";
 import { cx, Kbd, Tip } from "./ui";
 import { useAlertsSummary } from "@/lib/alertsSummary";
 import { runAction, type Issued } from "@/lib/actions";
-import { Gauge } from "lucide-react";
+import { Gauge, Zap } from "lucide-react";
 
 function Sidebar() {
   const collapsed = useSettings((s) => s.settings.sidebarCollapsed);
@@ -199,7 +200,7 @@ function useGlobalPaletteItems() {
       { id: "act:theme-system", title: "Follow Windows theme", group: "Action", icon: Sun, run: () => update({ theme: "system" }) },
       { id: "act:logs", title: "Open log folder", group: "Action", icon: FileText, run: () => invoke("open_log_folder").catch(() => {}) },
       { id: "act:data", title: "Open data folder", group: "Action", icon: FolderOpen, run: () => invoke("open_data_folder").catch(() => {}) },
-      { id: "set:sensors", title: "Sensor availability", group: "Setting", icon: Thermometer, keywords: "sensors capabilities", run: () => navigate("/hardware?tab=availability") },
+      { id: "set:sensor-availability", title: "Sensor availability", group: "Setting", icon: Thermometer, keywords: "sensors capabilities", run: () => navigate("/hardware?tab=availability") },
       ...(
         [
           ["appearance", "Appearance: theme, accent, density, text size"],
@@ -226,6 +227,11 @@ function useGlobalPaletteItems() {
       { id: "tool:analyser", title: "Space analyser: what is taking space", group: "Action", icon: FolderOpen, keywords: "disk full treemap largest", run: () => navigate("/storage?tab=analyser") },
       { id: "tool:netdiag", title: "Network diagnostics", group: "Action", icon: FolderOpen, keywords: "internet not working ping dns traceroute", run: () => navigate("/network?tab=diagnostics") },
       { id: "tool:connections", title: "Network connections", group: "Action", icon: FolderOpen, keywords: "ports tcp udp", run: () => navigate("/network?tab=connections") },
+      { id: "quick:clean", title: "Quick action: clean temporary files", group: "Action", icon: Zap, keywords: "junk temp cache quick", run: () => void runQuick("clean") },
+      { id: "quick:bin", title: "Quick action: empty the Recycle Bin", group: "Action", icon: Zap, keywords: "trash recycle quick", run: () => void runQuick("bin") },
+      { id: "quick:heaviest", title: "Quick action: close the heaviest app", group: "Action", icon: Zap, keywords: "memory ram slow quick", run: () => void runQuick("heaviest") },
+      { id: "quick:explorer", title: "Quick action: restart Windows Explorer", group: "Action", icon: Zap, keywords: "taskbar start menu frozen quick", run: () => void runQuick("explorer") },
+      { id: "quick:dns", title: "Quick action: flush DNS cache", group: "Action", icon: Zap, keywords: "internet websites dns quick", run: () => void runQuick("dns") },
       { id: "act:profile-revert", title: "Revert last profile", group: "Action", icon: Gauge, keywords: "undo profile", run: () => void runAction(() => invoke<Issued>("prepare_revert_profile"), { confirmLabel: "Revert" }) },
     ]);
   }, [navigate, register, update]);
@@ -243,6 +249,7 @@ function useTrayProfile() {
 export function Shell({ children }: { children: ReactNode }) {
   useShortcuts();
   useTrayProfile();
+  useTrayQuick();
   useGlobalPaletteItems();
   const loc = useLocation();
   const update = useSettings((s) => s.update);

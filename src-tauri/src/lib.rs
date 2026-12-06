@@ -198,6 +198,7 @@ pub fn run() {
             commands::toolkit::prepare_trim_working_set,
             commands::toolkit::prepare_restart_explorer,
             commands::toolkit::prepare_flush_dns,
+            commands::toolkit::open_help_link,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Maroon's Personal");

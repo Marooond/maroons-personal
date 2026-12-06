@@ -2,7 +2,13 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A newer push to the same branch/PR cancels the older run (saves runner minutes).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-test:
@@ -17,7 +23,7 @@ jobs:
           cache: npm
 
       # CI uses the MSVC toolchain that windows-latest ships with.
-      # Local development on Maroon's PC uses the GNU toolchain (see PROGRESS.md, M0).
+      # Local development can also use the GNU toolchain (see README → Build from source).
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
@@ -36,10 +42,13 @@ jobs:
         working-directory: src-tauri
         run: cargo test --workspace
 
+      # Pull requests stop after the tests; installers are built for main only.
       - name: Build installers (NSIS + MSI)
+        if: github.event_name == 'push'
         run: npx tauri build
 
       - name: Upload installers
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
           name: maroons-personal-installers

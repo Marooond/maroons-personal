@@ -247,18 +247,79 @@ fn windows_dir() -> std::path::PathBuf {
 }
 
 /// `ipconfig /flushdns` (no admin needed). Returns Windows' own message.
+/// Flushes the DNS resolver cache with Windows' own `ipconfig /flushdns`.
+///
+/// Most Windows 10/11 builds let a standard user do this. Some newer builds
+/// require administrator (ipconfig reports "requires elevation", and the
+/// dnsapi/CIM equivalents return success without clearing anything), so when
+/// the plain run fails and this app isn't elevated, Windows is asked to run
+/// that one ipconfig command elevated, which shows the UAC prompt.
 pub fn flush_dns() -> Result<String, AppError> {
     use std::os::windows::process::CommandExt;
-    let out = std::process::Command::new(windows_dir().join("System32").join("ipconfig.exe"))
+    let ipconfig = windows_dir().join("System32").join("ipconfig.exe");
+    let out = std::process::Command::new(&ipconfig)
         .arg("/flushdns")
         .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
         .output()
         .map_err(internal)?;
     let text = String::from_utf8_lossy(&out.stdout).lines().map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("").to_string();
     if out.status.success() {
-        Ok(if text.is_empty() { "DNS cache flushed.".into() } else { text })
-    } else {
-        Err(AppError::Internal(format!("ipconfig /flushdns failed: {text}")))
+        return Ok(if text.is_empty() { "DNS cache flushed.".into() } else { text });
+    }
+    if mp_collectors::win::is_elevated() {
+        return Err(AppError::Internal(format!("ipconfig /flushdns failed: {text}")));
+    }
+    match run_elevated(&ipconfig, "/flushdns", Duration::from_secs(30))? {
+        0 => Ok("DNS cache flushed (with administrator permission).".into()),
+        code => Err(AppError::Internal(format!("ipconfig /flushdns failed with exit code {code}"))),
+    }
+}
+
+/// Runs one program elevated through the UAC prompt and waits for its exit code.
+/// Declining the prompt is reported as `Refused`, so nothing is retried.
+fn run_elevated(exe: &std::path::Path, args: &str, timeout: Duration) -> Result<u32, AppError> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, GetLastError, WAIT_OBJECT_0};
+    use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
+    use windows_sys::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
+
+    let wide = |s: &std::ffi::OsStr| s.encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+    let verb = wide("runas".as_ref());
+    let file = wide(exe.as_os_str());
+    let params = wide(args.as_ref());
+    // SAFETY: every pointer in `info` refers to a NUL-terminated buffer that outlives the call.
+    let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+    info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+    info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+    info.lpVerb = verb.as_ptr();
+    info.lpFile = file.as_ptr();
+    info.lpParameters = params.as_ptr();
+    info.nShow = SW_HIDE;
+    // SAFETY: `info` is fully initialised above.
+    if unsafe { ShellExecuteExW(&mut info) } == 0 {
+        // SAFETY: plain thread-local error read.
+        let err = unsafe { GetLastError() };
+        return Err(if err == ERROR_CANCELLED {
+            AppError::Refused("You declined the administrator prompt, so nothing was changed.".into())
+        } else {
+            AppError::Internal(format!("Windows could not start {} as administrator (error {err})", exe.display()))
+        });
+    }
+    if info.hProcess.is_null() {
+        return Err(AppError::Internal("Windows started the command but returned no process handle".into()));
+    }
+    // SAFETY: hProcess is a valid process handle owned by us until CloseHandle.
+    unsafe {
+        let waited = WaitForSingleObject(info.hProcess, timeout.as_millis().min(u32::MAX as u128) as u32);
+        let mut code = 0u32;
+        let ok = waited == WAIT_OBJECT_0 && GetExitCodeProcess(info.hProcess, &mut code) != 0;
+        CloseHandle(info.hProcess);
+        if ok {
+            Ok(code)
+        } else {
+            Err(AppError::Internal(format!("{} did not finish within {} s", exe.display(), timeout.as_secs())))
+        }
     }
 }
 

@@ -44,9 +44,9 @@ export const NAV: NavItem[] = [
   { path: "/ai", label: "AI Assistant", icon: Sparkles, milestone: "M8", visible: true, group: "main", keywords: "ollama claude explain" },
   { path: "/reports", label: "Reports", icon: FileBarChart, milestone: "M7", visible: true, group: "main", keywords: "export csv pdf" },
   { path: "/settings", label: "Settings", icon: Settings, milestone: "M1", visible: true, group: "main", keywords: "theme accent preferences" },
-  { path: "/right-now", label: "Right Now", icon: Activity, milestone: "M10", visible: false, group: "toolbox", keywords: "busy slow what is using" },
+  { path: "/right-now", label: "Right Now", icon: Activity, milestone: "M10", visible: true, group: "toolbox", keywords: "busy slow what is using" },
   { path: "/cleanup", label: "Clean Up", icon: Eraser, milestone: "M11", visible: false, group: "toolbox", keywords: "junk space recover" },
-  { path: "/memory", label: "Memory", icon: MemoryStick, milestone: "M10", visible: false, group: "toolbox", keywords: "ram standby pressure" },
+  { path: "/memory", label: "Memory", icon: MemoryStick, milestone: "M10", visible: true, group: "toolbox", keywords: "ram standby pressure leak" },
   { path: "/repair", label: "Repair & Updates", icon: Wrench, milestone: "M12", visible: false, group: "toolbox", keywords: "sfc dism chkdsk winget drivers" },
   { path: "/health", label: "Health Check", icon: HeartPulse, milestone: "M12", visible: false, group: "toolbox", keywords: "scan findings" },
 ];

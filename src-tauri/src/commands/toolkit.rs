@@ -31,6 +31,9 @@ pub fn get_leak_watch(state: S) -> Value {
     })
 }
 
+/// How many apps the Memory page charts; matches the rows it shows.
+const TREND_APPS: usize = 12;
+
 /// Top apps by memory over the last `hours` (1–48), one point a minute.
 #[tauri::command]
 pub async fn get_app_usage(state: S<'_>, hours: u32) -> Result<Value, AppError> {
@@ -38,7 +41,7 @@ pub async fn get_app_usage(state: S<'_>, hours: u32) -> Result<Value, AppError> 
     let store = state.store.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let now = mp_core::now_ms();
-        let apps = store.app_usage_series(now - hours * 3_600_000, now, 8).map_err(internal)?;
+        let apps = store.app_usage_series(now - hours * 3_600_000, now, TREND_APPS).map_err(internal)?;
         Ok(json!({ "from": now - hours * 3_600_000, "to": now, "apps": apps }))
     })
     .await
@@ -56,6 +59,12 @@ pub fn heaviest_app() -> Result<Option<AppGroup>, AppError> {
 #[tauri::command]
 pub async fn get_heaviest_app() -> Result<Option<AppGroup>, AppError> {
     tauri::async_runtime::spawn_blocking(heaviest_app).await.map_err(internal)?
+}
+
+/// Opens an allow-listed documentation page (e.g. Microsoft's RAMMap page) in the browser.
+#[tauri::command]
+pub fn open_help_link(id: String) -> Result<(), AppError> {
+    mp_actions::shell::open_link(&id)
 }
 
 // ---- prepare (preview + token) --------------------------------------------------
@@ -173,7 +182,8 @@ pub fn prepare_flush_dns(state: S) -> Result<Issued, AppError> {
     let preview = json!({
         "title": "Flush the DNS cache?",
         "note": "Windows forgets the addresses it has looked up and asks your DNS server again next time (ipconfig /flushdns). \
-                 Harmless; it can fix websites that moved or fail to load.",
+                 Harmless; it can fix websites that moved or fail to load. Some Windows versions only allow this as administrator: \
+                 if so, Windows asks for permission (UAC) for this one command.",
     });
     Ok(state.tokens.issue(Action::Custom { name: "flush_dns".into(), payload: json!({}) }, preview))
 }

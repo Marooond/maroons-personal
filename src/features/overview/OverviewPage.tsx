@@ -10,6 +10,7 @@ import { invoke, errorMessage, inTauri } from "@/lib/ipc";
 import { toast } from "@/lib/toast";
 import { useSettings } from "@/lib/settings";
 import { useTelemetry } from "@/lib/telemetry";
+import { QuickActionsStrip } from "@/features/toolkit/QuickActions";
 import { BatteryTile, CpuTile, DiskTile, GpuTile, HealthTile, MemoryTile, NetworkTile, StorageTile, SystemTile, TempsTile } from "./widgets";
 
 interface Item {
@@ -169,6 +170,11 @@ export default function OverviewPage() {
           </>
         }
       />
+      {!editing && (
+        <div className="mb-4">
+          <QuickActionsStrip />
+        </div>
+      )}
       {editing && (
         <div className="mb-4 flex flex-wrap items-end gap-3 rounded-[14px] border border-border bg-panel p-3">
           <div className="text-xs text-muted">Drag tiles by their title, resize from the corner.</div>

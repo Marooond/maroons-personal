@@ -45,6 +45,15 @@ pub fn reveal(path: &Path) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Web pages the app may open in the default browser (documentation for hand-offs).
+pub const LINKS: &[(&str, &str)] = &[("rammap", "https://learn.microsoft.com/sysinternals/downloads/rammap")];
+
+pub fn open_link(id: &str) -> Result<(), AppError> {
+    let (_, url) = LINKS.iter().find(|(k, _)| *k == id).ok_or_else(|| AppError::Invalid(format!("unknown link {id}")))?;
+    std::process::Command::new("explorer.exe").arg(url).spawn().map_err(|e| AppError::Internal(e.to_string()))?;
+    Ok(())
+}
+
 /// Built-in Windows tools this app may open (task scheduler, device manager…).
 pub const TOOLS: &[(&str, &str)] = &[
     ("taskschd", "taskschd.msc"),

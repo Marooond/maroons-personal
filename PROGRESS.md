@@ -377,3 +377,39 @@ set is the figure Task Manager shows. Measured with `scratchpad/perf.ps1` and `t
 - 60 fps chart rendering and a cold start straight after a reboot were not measured.
 - End-to-end WebdriverIO tests are not set up (see LIMITATIONS).
 - The MSI was not installed (needs admin).
+
+---
+
+## M10 — Power Toolkit: Right Now, Memory, Quick Actions ✅
+
+### Built
+- **Right Now** (`/right-now`): processes grouped into apps (same name, helper processes, windowless children in the app's folder),
+  a plain-language headline written from live numbers by fixed templates, top CPU / memory / disk / GPU cards with Open location,
+  Lower priority, End… and Ask AI, a sortable app table with expandable processes, "what changed in the last 60 s" and Leak watch.
+- **Memory** (`/memory`): a pressure verdict (Enough / Getting tight / Short) from available memory, commit charge, hard faults and the
+  compression store, each shown as evidence; a breakdown bar (in use, compressed, modified, standby, free) with explanations; the top
+  12 apps with 1 h / 24 h trends (recorded once a minute, kept 2 days); honest "what helps" tips; trim one app's working set (advanced);
+  the standby list is handed off to Microsoft's RAMMap rather than cleared by the app.
+- **Leak watch**: a background sampler (once a minute, also in the tray) flags a process only after 30+ minutes of steady growth
+  (≥ 64 MB and ≥ 10 %, R² ≥ 0.85). It never acts on its own.
+- **Quick Actions** on Overview, in the tray menu and in the command palette: clean safe junk, empty Recycle Bin, close the heaviest app,
+  restart Explorer, flush DNS, switch profile. Every one goes through the usual preview → confirm flow.
+- The Overview health summary now uses the Memory page's pressure verdict, so the two pages never disagree.
+
+### Verified (on Maroon's PC, dev build, ~89 % RAM in use)
+- Right Now grouped 376 processes into 127 apps (e.g. Visual Studio Code ×32, Service Host ×92); the hotspot cards and the headline
+  matched Task Manager's order.
+- Memory showed "Getting tight" at 11–12 % available with 70 % commit, which is correct under the rules; trends appeared for all 12 apps
+  after two samples.
+- Quick action Clean: the scan → preview dialog listed 5 safe categories (11.7 GB); cancelled, so nothing was removed.
+- Quick action Flush DNS: found that this Windows build (26300) refuses `ipconfig /flushdns` without administrator, and that the dnsapi
+  and `Clear-DnsClientCache` equivalents report success without clearing anything (checked with `Resolve-DnsName -CacheOnly`). The
+  action now falls back to a UAC prompt for that one command.
+- Bugs found by running it and then fixed: the Clean quick action read the wrong result field; the trend table had 12 rows but only
+  8 histories; the table columns ran together; there was a duplicate command-palette key.
+- Leak watch: a test process growing 4 MB every 30 s was flagged after 33 minutes (66.8 MB → 334 MB, ≈ 485 MB/hour, R² 1.00); no other
+  process was flagged. "Close app…" is now offered only for apps with a window (the test process had none).
+- Tests: `tsc` clean, Vitest 55/55, `cargo test --workspace` 124 passed (1 ignored).
+
+### Pending
+- Flush DNS UAC path (accept and decline) and Restart Explorer / Close heaviest app, which need someone at the PC.
