@@ -434,3 +434,22 @@ set is the figure Task Manager shows. Measured with `scratchpad/perf.ps1` and `t
 - Closing with X hides to the tray (default); the first time, a notification explains that it is still running and how to Quit. Settings →
   Startup states what remains after quitting. The notification was not visible in the dev build (Windows only shows toasts for an
   installed app's ID); to be checked with the installed build.
+
+---
+
+## Performance modes and fan control (in progress → needs a person at the PC for the last checks)
+### Built
+- `/modes`: Quiet / Balanced / Performance switch the Windows power mode (powrprof overlay, no admin) and, on Lenovo Legion, the firmware
+  thermal/fan mode (GameZone `SetSmartFanMode` 1/2/3, the same as Fn+Q). Live panel: CPU load and clock, CPU temperature and both fan
+  speeds (from the Legion firmware), GPU load/temperature/power/clock (NVML).
+- Optional helper for the admin-only Legion calls: a readable PowerShell script installed with one UAC prompt into Program Files
+  (admin-only writable; its SHA-256 is checked before copying), registered as a scheduled task with **no triggers** (S4U, highest
+  privileges, startable only by the user). It handles `status`, `set_mode` (1–3 only) and `watch` (live readings while the page is open,
+  exiting ~8 s after the page closes). Removable from the page.
+- Zero lasting effect: the state before the first switch is saved; quitting restores it; after a crash or shutdown it is restored at
+  the next start.
+### Verified
+- Without admin on Maroon's PC: power mode read as Best performance; the Legion interface is detected; helper state reported correctly.
+- Tests: Rust `perf` (5 + 1 ignored live check), Vitest `perf/model` (3). tsc clean, Vitest 61/61.
+### Not yet verified (needs someone to approve the UAC prompt)
+- Installing the helper, switching modes end to end, live fan/temperature readings, restore on quit, and removing the helper.

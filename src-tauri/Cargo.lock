@@ -2549,16 +2549,19 @@ dependencies = [
 name = "mp-actions"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "mp-collectors",
  "mp-core",
  "parking_lot",
  "rand 0.9.5",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "tracing",
  "trash",
  "windows-sys 0.60.2",
+ "wmi",
 ]
 
 [[package]]

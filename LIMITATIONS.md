@@ -94,3 +94,11 @@ What is partial, needs administrator rights, needs a driver, or is unsupported, 
 | Both GPUs rendering one game | Mixed AMD + NVIDIA multi-GPU only works if the game implements DirectX 12 multi-adapter (almost none do); it can't be enabled from outside | Keep the game alone on the dedicated GPU and move everyday apps to the integrated one |
 | Switching the laptop's GPU mode (MUX / hybrid ↔ discrete) | Vendor firmware setting; on Lenovo it needs administrator WMI and a restart, and a wrong value can leave the screen blank | The page explains the FPS difference; switch it in the maker's app (Lenovo Legion Space/Vantage) |
 | Per-app GPU preference | Applies the next time the app starts; a few apps pick their GPU themselves and ignore it | Restart the app; check its own graphics settings |
+
+## Performance modes and fans
+| Item | Reason | Fallback |
+|---|---|---|
+| Fan and thermal control | Only Lenovo Legion (GameZone WMI) is supported, and it needs administrator | One-time helper (one UAC prompt); other laptops: the maker's app |
+| Custom fan curves / fixed fan speed | Writing fan tables to firmware can overheat the laptop if wrong; not offered | Quiet / Balanced / Performance modes (the same as Fn+Q) |
+| Windows power mode | Windows applies it only on the Balanced power plan | The page warns when another plan is active |
+| Restore after Windows shuts down with the app open | Windows may end the app without a clean exit | The original settings are put back the next time the app starts |

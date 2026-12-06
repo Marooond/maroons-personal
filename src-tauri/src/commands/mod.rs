@@ -11,6 +11,7 @@ pub mod games;
 pub mod gpu;
 pub mod hardware;
 pub mod network;
+pub mod perf;
 pub mod performance;
 pub mod processes;
 pub mod reports;

@@ -30,7 +30,7 @@ Quick action **Flush DNS cache** runs Windows' own `ipconfig /flushdns`, which c
 
 ## When the app is not running
 
-Quitting (tray menu → Quit) stops everything. The app installs **no services, drivers or scheduled tasks** and leaves **no background
+Quitting (tray menu → Quit) stops everything and puts back any performance mode the app switched (power mode and fan mode). The app installs **no services, drivers or scheduled tasks** and leaves **no background
 process** behind (checked on the reference PC: after the app stopped, none of its processes, including its WebView2 helpers, remained, and
 there were no services, scheduled tasks, Run-key or Startup-folder entries, or drivers). Closing the window with X only hides it to the tray
 while "Closing the window keeps the app in the tray" is on; the first time, a notification says so.
@@ -38,5 +38,7 @@ while "Closing the window keeps the app in the tray" is on; the first time, a no
 What stays after quitting:
 - History and settings in `%LOCALAPPDATA%\MaroonsPersonal`.
 - A login entry, only if you turned on Launch at login (off by default).
+- If you installed the optional performance helper: its script in `Program Files\MaroonsPersonal` and a scheduled task with no
+  triggers (it never starts by itself and is not running). Remove it on the Performance modes page.
 - Windows settings you changed on purpose through the app (for example a power plan or an app's GPU preference). These are ordinary
   Windows settings and stay until you change them back.
