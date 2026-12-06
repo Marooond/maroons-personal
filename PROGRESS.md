@@ -426,3 +426,11 @@ set is the figure Task Manager shows. Measured with `scratchpad/perf.ps1` and `t
   15 % of the RTX and offered for moving; the existing game preferences (League, Warframe, Fallout 76, Minecraft) were read correctly.
   No preference was changed during testing.
 - Tests: Rust `gpu_pref` (4) and per-adapter split (1); Vitest `gpu/model` (3).
+
+## Zero footprint when not running ✅
+- Audit on the reference PC: after the app stopped, 0 of its processes (incl. 6 WebView2 helpers), 0 services, 0 scheduled tasks,
+  0 Run-key / Startup-folder entries, 0 drivers. Launch at login is off by default; FPS uses an already-installed PresentMon only (the
+  `PresentMon_x64` seen in process lists is started by NVIDIA's FrameView service, not this app).
+- Closing with X hides to the tray (default); the first time, a notification explains that it is still running and how to Quit. Settings →
+  Startup states what remains after quitting. The notification was not visible in the dev build (Windows only shows toasts for an
+  installed app's ID); to be checked with the installed build.
