@@ -493,3 +493,6 @@ set is the figure Task Manager shows. Measured with `scratchpad/perf.ps1` and `t
 - Vitest `storage/undo` (which history entries offer Undo). Rust `old_downloads` test: only old installers and archives are listed.
 ### Not yet verified
 - The Undo and Safety Net buttons in the running app (need clicks; the functions they call are tested above).
+### Not built yet (rest of M11)
+- Near-duplicate photos (perceptual hash), "what grew this week" snapshots, and the Advanced tier (component store, hibernation file,
+  restore points, compression), which needs administrator.
