@@ -38,7 +38,8 @@ What is partial, needs administrator rights, needs a driver, or is unsupported, 
 | Wi-Fi SSID on recent Windows 11 builds | Windows hides it unless location access is allowed for desktop apps | `permission_required` with the Settings path |
 | Windows Temp cleanup | Users usually cannot read C:\Windows\Temp | Category shows "Requires administrator" |
 | Recycled files and free space | Recycled files still occupy the disk | The run log reports estimate and measured change separately; permanent delete is a separate, clearly worded option |
-| Files larger than the Recycle Bin can hold | Windows shows its own "delete permanently?" prompt via the shell (never silent) | Safety Net for oversized files arrives with M11 |
+| Files larger than the Recycle Bin can hold | The bin refuses them (and some drives have no bin at all) | Moved to the Safety Net: a hidden folder on the same drive, restorable from Storage → Clean up, emptied after 7 days. The bin's limit is read from its per-drive setting; when unknown, files over 1 GB go to the Safety Net |
+| Undo after the Recycle Bin was emptied | Emptied files are gone for good | Undo says how many files are no longer in the bin; permanent deletion is never undoable and is labelled so |
 | Ping / traceroute | ICMP via IcmpSendEcho is IPv4 only | IPv6 hosts are reported as having no IPv4 address |
 | DNS timing | Uses the system resolver, which caches | Result says "(may be cached)" |
 | Bandwidth history | Integrated from throughput recorded while the app runs | Labelled "recorded while Maroon's Personal was running" |

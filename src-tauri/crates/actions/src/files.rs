@@ -13,6 +13,9 @@ pub struct DeleteReport {
     pub refused: Vec<(String, String)>,
     pub bytes: u64,
     pub permanent: bool,
+    /// Files the Recycle Bin could not take, moved to the Safety Net instead (also in `removed`).
+    pub safety_net: Vec<(String, u64)>,
+    pub safety_net_run: Option<String>,
 }
 
 /// Recycles (or permanently deletes) files after validating each one.
@@ -45,6 +48,25 @@ pub fn remove_files(items: &[(PathBuf, u64)], purpose: &Purpose, permanent: bool
         }
         return rep;
     }
+    // Files the bin cannot take go to the Safety Net (same drive, instant, restorable)
+    // rather than being deleted for good.
+    let (ok, net): (Vec<_>, Vec<_>) = ok.into_iter().partition(|(p, s)| crate::safetynet::bin_accepts(p, *s));
+    if !net.is_empty() {
+        let run = crate::safetynet::new_run_id();
+        for (p, s) in net {
+            match crate::safetynet::move_in(&run, &p, s) {
+                Ok(()) => {
+                    rep.bytes += s;
+                    rep.removed.push((p.display().to_string(), s));
+                    rep.safety_net.push((p.display().to_string(), s));
+                }
+                Err(e) => rep.failed.push((p.display().to_string(), e)),
+            }
+        }
+        if !rep.safety_net.is_empty() {
+            rep.safety_net_run = Some(run);
+        }
+    }
     // Recycle in chunks; if a chunk fails (e.g. one file is in use), retry its files one by one.
     for chunk in ok.chunks(200) {
         let paths: Vec<&Path> = chunk.iter().map(|(p, _)| p.as_path()).collect();
@@ -67,7 +89,7 @@ pub fn remove_files(items: &[(PathBuf, u64)], purpose: &Purpose, permanent: bool
                     rep.bytes += s;
                     rep.removed.push((p.display().to_string(), *s));
                 }
-                Err(e) => rep.failed.push((p.display().to_string(), format!("in use or locked ({e})"))),
+                Err(e) => rep.failed.push((p.display().to_string(), format!("in use, locked or refused by the Recycle Bin ({e})"))),
             }
         }
     }

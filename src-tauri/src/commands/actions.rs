@@ -59,6 +59,8 @@ fn execute(app: &tauri::AppHandle, state: &AppState, action: Action) -> Result<A
             "cleanup" => ("cleanup.run", super::storage::execute_cleanup(state, payload)),
             "delete_files" => ("files.delete", super::storage::execute_delete_files(payload)),
             "empty_recycle_bin" => ("cleanup.empty_recycle_bin", super::storage::execute_empty_bin(payload)),
+            "undo_removal" => ("cleanup.undo", super::storage::execute_undo_removal(state, payload)),
+            "safety_net" => ("cleanup.safety_net", super::storage::execute_safety_net(payload)),
             "uninstall_app" => ("apps.uninstall_handoff", super::apps::execute_uninstall(payload)),
             "approve_rule" => ("automation.approve", super::automation::execute_approve(app, state, payload)),
             "undo_run" => ("automation.undo", super::automation::execute_undo(state, payload)),

@@ -66,6 +66,24 @@ pub fn user_folders() -> Vec<String> {
     out
 }
 
+/// The user's Downloads folder (wherever it was moved to).
+pub fn downloads_dir() -> Option<PathBuf> {
+    use windows_sys::Win32::System::Com::CoTaskMemFree;
+    use windows_sys::Win32::UI::Shell::{SHGetKnownFolderPath, FOLDERID_Downloads};
+    let mut p: windows_sys::core::PWSTR = std::ptr::null_mut();
+    unsafe {
+        let ok = SHGetKnownFolderPath(&FOLDERID_Downloads, 0, std::ptr::null_mut(), &mut p) == 0 && !p.is_null();
+        let out = ok.then(|| {
+            let mut len = 0;
+            while *p.add(len) != 0 {
+                len += 1;
+            }
+            PathBuf::from(String::from_utf16_lossy(std::slice::from_raw_parts(p, len)))
+        });
+        CoTaskMemFree(p.cast());
+        out
+    }
+}
 /// The single gate every delete/move goes through. Returns the canonical path.
 pub fn validate_delete(path: &Path, purpose: &Purpose) -> Result<PathBuf, AppError> {
     if !path.is_absolute() {

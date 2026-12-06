@@ -109,6 +109,7 @@ pub fn run() {
                         Ok(false) => {}
                         Err(e) => tracing::warn!("profile revert at start-up: {e}"),
                     }
+                    commands::storage::purge_old_safety_net(&st);
                     match commands::perf::restore(&st) {
                         Ok(true) => tracing::info!("performance settings restored after an unclean exit"),
                         Ok(false) => {}
@@ -181,6 +182,11 @@ pub fn run() {
             commands::storage::prepare_cleanup,
             commands::storage::get_recycle_bin,
             commands::storage::prepare_empty_recycle_bin,
+            commands::storage::prepare_undo_removal,
+            commands::storage::get_undone_removals,
+            commands::storage::get_safety_net,
+            commands::storage::get_old_downloads,
+            commands::storage::prepare_safety_net,
             commands::network::get_network_details,
             commands::network::get_connections,
             commands::network::start_diagnostics,

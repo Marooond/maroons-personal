@@ -136,7 +136,15 @@ impl Store {
     }
 
     pub fn event(&self, id: i64) -> Result<Option<LogEntry>> {
-        Ok(self.events(None, usize::MAX >> 1)?.into_iter().find(|e| e.id == id))
+        use rusqlite::OptionalExtension;
+        let c = self.conn.lock();
+        let row = c
+            .query_row("SELECT id, ts, kind, summary, details, ok FROM event_log WHERE id = ?1", params![id], |r| {
+                let d: String = r.get(4)?;
+                Ok(LogEntry { id: r.get(0)?, ts: r.get(1)?, kind: r.get(2)?, summary: r.get(3)?, details: serde_json::from_str(&d).unwrap_or(serde_json::Value::Null), ok: r.get(5)? })
+            })
+            .optional()?;
+        Ok(row)
     }
 
     // ---- automation runs and alerts -------------------------------------------------
