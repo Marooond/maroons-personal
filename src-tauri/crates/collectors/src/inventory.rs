@@ -130,6 +130,8 @@ pub struct DisplayInfo {
     pub hdr_enabled: Option<bool>,
     pub bits_per_channel: Option<u32>,
     pub connection: String,
+    /// The GPU this display is physically wired to, in the GPU collector's LUID format.
+    pub adapter_luid: String,
 }
 
 #[derive(Serialize)]
@@ -590,6 +592,7 @@ pub fn displays() -> Reading<Vec<DisplayInfo>> {
                 hdr_enabled: hdr_e,
                 bits_per_channel: bpc,
                 connection: connection.into(),
+                adapter_luid: format!("luid_0x{:08X}_0x{:08X}", p.targetInfo.adapterId.HighPart as u32, p.targetInfo.adapterId.LowPart),
             });
         }
         Reading::live(out, None, SRC)

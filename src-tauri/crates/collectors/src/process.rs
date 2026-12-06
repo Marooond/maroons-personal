@@ -198,6 +198,12 @@ pub fn exe_path(h: HANDLE) -> Option<String> {
     (unsafe { QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len) } != 0).then(|| String::from_utf16_lossy(&buf[..len as usize]))
 }
 
+/// Full program path of a process, when Windows allows a limited-information handle.
+pub fn exe_of(pid: u32) -> Option<String> {
+    let h = Handle(open_limited(pid)?);
+    exe_path(h.0)
+}
+
 fn token_info(h: HANDLE, users: &mut HashMap<Vec<u8>, String>) -> (Option<String>, Option<bool>) {
     unsafe {
         let mut tok: HANDLE = std::ptr::null_mut();

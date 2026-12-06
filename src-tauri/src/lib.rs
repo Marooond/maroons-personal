@@ -189,6 +189,8 @@ pub fn run() {
             commands::ai::cancel_ai,
             commands::ai::send_ai,
             commands::toolkit::get_leak_watch,
+            commands::gpu::get_dual_gpu,
+            commands::gpu::prepare_gpu_prefs,
             commands::toolkit::get_app_usage,
             commands::toolkit::get_heaviest_app,
             commands::toolkit::prepare_end_app,

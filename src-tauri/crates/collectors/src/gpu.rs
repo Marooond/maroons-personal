@@ -29,6 +29,29 @@ pub fn per_process_gpu() -> &'static RwLock<HashMap<u32, f64>> {
     CELL.get_or_init(|| RwLock::new(HashMap::new()))
 }
 
+/// Latest per-process utilisation split by GPU: `(pid, adapter luid) -> %`
+/// (busiest engine type of that process on that GPU).
+pub fn per_process_adapter_gpu() -> &'static RwLock<HashMap<(u32, String), f64>> {
+    static CELL: OnceLock<RwLock<HashMap<(u32, String), f64>>> = OnceLock::new();
+    CELL.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+/// Per process and adapter: the busiest engine type (summed over engines of that type).
+pub fn by_process_adapter(rows: &[(String, f64)]) -> HashMap<(u32, String), f64> {
+    let mut by_eng: HashMap<(u32, String, String), f64> = HashMap::new();
+    for (name, v) in rows {
+        if let Some((pid, luid, eng)) = parse_engine(name) {
+            *by_eng.entry((pid, luid, eng)).or_insert(0.0) += v;
+        }
+    }
+    let mut out: HashMap<(u32, String), f64> = HashMap::new();
+    for ((pid, luid, _), v) in by_eng {
+        let e = out.entry((pid, luid)).or_insert(0.0);
+        *e = e.max(v.clamp(0.0, 100.0));
+    }
+    out
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AdapterInfo {
@@ -107,6 +130,35 @@ pub fn adapters() -> Vec<AdapterInfo> {
         });
     }
     out
+}
+
+/// The adapters Windows picks for "Power saving" and "High performance"
+/// (DXGI 1.6 `EnumAdapterByGpuPreference`, the same mapping the per-app
+/// graphics preference uses). Cached: the answer only changes when GPUs are
+/// added or removed, and enumerating does not wake a sleeping GPU.
+pub fn preference_luids() -> (Option<String>, Option<String>) {
+    static CELL: OnceLock<(Option<String>, Option<String>)> = OnceLock::new();
+    CELL.get_or_init(|| {
+        use windows::Win32::Graphics::Dxgi::{
+            CreateDXGIFactory1, IDXGIAdapter1, IDXGIFactory6, DXGI_GPU_PREFERENCE, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, DXGI_GPU_PREFERENCE_MINIMUM_POWER,
+        };
+        let Ok(f) = (unsafe { CreateDXGIFactory1::<IDXGIFactory6>() }) else {
+            return (None, None);
+        };
+        let pick = |p: DXGI_GPU_PREFERENCE| -> Option<String> {
+            for i in 0..8 {
+                let a: IDXGIAdapter1 = unsafe { f.EnumAdapterByGpuPreference(i, p) }.ok()?;
+                let Ok(d) = (unsafe { a.GetDesc1() }) else { continue };
+                if d.Flags & 2 != 0 || d.VendorId == 0x1414 {
+                    continue; // software adapter
+                }
+                return Some(format!("luid_0x{:08X}_0x{:08X}", d.AdapterLuid.HighPart as u32, d.AdapterLuid.LowPart));
+            }
+            None
+        };
+        (pick(DXGI_GPU_PREFERENCE_MINIMUM_POWER), pick(DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE))
+    })
+    .clone()
 }
 
 /// Parses `pid_1234_luid_0x00000000_0x0000D1B4_phys_0_eng_0_engtype_3D`.
@@ -297,6 +349,7 @@ impl Collector for GpuCollector {
         };
         let (by_adapter, by_pid) = engines.as_deref().map(aggregate_engines).unwrap_or_default();
         *per_process_gpu().write() = by_pid;
+        *per_process_adapter_gpu().write() = engines.as_deref().map(by_process_adapter).unwrap_or_default();
         let mem = |rows: &Option<Vec<(String, f64)>>| -> HashMap<String, u64> {
             let mut m = HashMap::new();
             for (n, v) in rows.iter().flatten() {
@@ -444,5 +497,18 @@ mod tests {
         assert_eq!(e["VideoDecode"], 70.0);
         assert_eq!(p[&1], 30.0);
         assert_eq!(p[&2], 70.0);
+    }
+
+    #[test]
+    fn splits_a_process_across_gpus() {
+        let rows = vec![
+            ("pid_7_luid_0x0_0xA_phys_0_eng_0_engtype_3D".to_string(), 12.0),
+            ("pid_7_luid_0x0_0xA_phys_0_eng_1_engtype_3D".to_string(), 3.0),
+            ("pid_7_luid_0x0_0xB_phys_0_eng_0_engtype_3D".to_string(), 40.0),
+            ("pid_7_luid_0x0_0xB_phys_0_eng_4_engtype_Copy".to_string(), 5.0),
+        ];
+        let m = by_process_adapter(&rows);
+        assert_eq!(m[&(7, "luid_0x0_0xA".to_string())], 15.0);
+        assert_eq!(m[&(7, "luid_0x0_0xB".to_string())], 40.0);
     }
 }

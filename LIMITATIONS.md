@@ -87,3 +87,10 @@ What is partial, needs administrator rights, needs a driver, or is unsupported, 
 | App grouping | Heuristic (same name, helper names, child in the parent's folder); a few apps may show as two rows | Expand a row to see every process; Processes page lists them individually |
 | Restart app | Starts the program fresh, without the files or arguments it was opened with | Reopen your files after the restart |
 | App memory history | Kept for 2 days, top 20 apps, one point a minute | Charts show "not enough history yet" until data exists |
+
+## Dual GPU
+| Item | Reason | Fallback |
+|---|---|---|
+| Both GPUs rendering one game | Mixed AMD + NVIDIA multi-GPU only works if the game implements DirectX 12 multi-adapter (almost none do); it can't be enabled from outside | Keep the game alone on the dedicated GPU and move everyday apps to the integrated one |
+| Switching the laptop's GPU mode (MUX / hybrid ↔ discrete) | Vendor firmware setting; on Lenovo it needs administrator WMI and a restart, and a wrong value can leave the screen blank | The page explains the FPS difference; switch it in the maker's app (Lenovo Legion Space/Vantage) |
+| Per-app GPU preference | Applies the next time the app starts; a few apps pick their GPU themselves and ignore it | Restart the app; check its own graphics settings |

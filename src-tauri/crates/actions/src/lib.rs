@@ -23,5 +23,6 @@ pub mod cleanup;
 pub mod netdiag;
 #[cfg(windows)]
 pub mod appctl;
+pub mod gpu_pref;
 
 pub use token::{Action, Issued, Tokens};

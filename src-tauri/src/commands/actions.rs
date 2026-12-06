@@ -77,6 +77,7 @@ fn execute(app: &tauri::AppHandle, state: &AppState, action: Action) -> Result<A
                 };
                 (kind, super::toolkit::execute(name, payload))
             }
+            "gpu_prefs" => ("gpu.prefs", super::gpu::execute(payload)),
             other => ("action.unknown", Err(AppError::Invalid(format!("unknown action {other}")))),
         },
     };

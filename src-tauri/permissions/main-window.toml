@@ -97,6 +97,8 @@ permissions = [
   "allow-cancel-ai",
   "allow-send-ai",
   "allow-get-leak-watch",
+  "allow-get-dual-gpu",
+  "allow-prepare-gpu-prefs",
   "allow-get-app-usage",
   "allow-get-heaviest-app",
   "allow-prepare-end-app",
