@@ -434,3 +434,38 @@ set is the figure Task Manager shows. Measured with `scratchpad/perf.ps1` and `t
 - Closing with X hides to the tray (default); the first time, a notification explains that it is still running and how to Quit. Settings →
   Startup states what remains after quitting. The notification was not visible in the dev build (Windows only shows toasts for an
   installed app's ID); to be checked with the installed build.
+
+---
+
+## Performance modes and fan control ✅
+### Built
+- `/modes`: Quiet / Balanced / Performance switch the Windows power mode (powrprof overlay, no admin) and, on Lenovo Legion, the firmware
+  thermal/fan mode (GameZone `SetSmartFanMode` 1/2/3, the same as Fn+Q). Live panel: CPU load and clock, CPU temperature, CPU and GPU
+  fan speeds (from the Legion firmware), GPU load/temperature/power/clock (NVML).
+- Fan speeds come from `LENOVO_OTHER_METHOD.GetFeatureValue` (0x04030001 CPU fan, 0x04030002 GPU fan) on newer Legions. GameZone
+  `GetFan1Speed` is only used when `GetFanCount` > 0: on the 16APH8 it reports 0 fans and 0 RPM while the fans spin at 4,300 RPM, so
+  it is not trusted. When neither source answers, the page says "Not reported by this laptop" instead of showing 0.
+- Optional helper for the admin-only Legion calls: a readable PowerShell script installed with one UAC prompt into Program Files
+  (admin-only writable; its SHA-256 is checked before copying), registered as a scheduled task with **no triggers** (S4U, highest
+  privileges, startable only by the user). It handles `status`, `set_mode` (1–3 only) and `watch` (live readings while the page is open,
+  exiting ~8 s after the page closes). Removable from the page; an outdated copy is flagged with a Reinstall button.
+- Zero lasting effect: the state before the first switch is saved; quitting restores it; after a crash or shutdown it is restored at
+  the next start.
+- Profiles (Performance page and per-game "Profile while playing") now include a performance mode. The built-in Quiet / Balanced /
+  Performance profiles use the Balanced plan plus the matching mode, because on this PC only the Balanced plan exists, so the old
+  High performance / Power saver plans changed nothing. A game with the Performance profile switches the laptop to Performance mode
+  while it runs and back afterwards.
+- Fixed: an applied profile (power plan, priorities) used to outlast the app. It is now reverted on quit and, after an unclean
+  exit, at the next start, the same as performance modes.
+### Verified on Maroon's PC (Legion Slim 5 16APH8)
+- Power mode round trip without admin: Best performance → Balanced (read back) → Best performance (`power_mode_round_trip`).
+- Helper installed through the UAC prompt (twice: first install and the update to the newer fan source). The task exists with no
+  triggers and state Ready, and no helper process remained after each request or watch.
+- `status`: mode 3, CPU 76–78 °C, GPU 44 °C, fans 4,300 RPM. `set_mode` Performance → Balanced (read back 2) → Performance (read back 3).
+  `watch`: 6 readings in 14 s with fans falling 4,300 → 3,300 RPM as the CPU cooled (`helper_end_to_end`).
+- Tests: Rust `perf` (5 + 3 ignored live checks), Vitest `perf/model` (3).
+### Not yet verified
+- Applying a profile with a performance mode from the page or by starting a game (compiles; the mode functions it calls were
+  verified above).
+- Restore on quit from the tray, and removing the helper from the page (both need clicks in the app; the functions they call were
+  verified above).

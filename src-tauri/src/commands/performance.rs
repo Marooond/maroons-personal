@@ -1,12 +1,14 @@
 //! Startup items, power plans and performance profiles.
 //!
 //! A profile may only: switch the Windows power plan (documented power-scheme
-//! APIs), set this app's own polling, and set the priority of processes the
-//! user chose (SetPriorityClass). Anything without a documented API is a
-//! hand-off to Windows Settings. Applying shows a before/after diff, applies,
-//! verifies each change by reading it back, and stores a revert point.
+//! APIs), switch the performance mode (Windows power mode and, with the helper,
+//! the Legion thermal mode), set this app's own polling, and set the priority of
+//! processes the user chose (SetPriorityClass). Applying shows a before/after
+//! diff, applies, verifies each change by reading it back, and stores a revert
+//! point. Quitting the app reverts it, so nothing lasts once the app is closed.
 
 use super::internal;
+use super::perf::{self, Mode, ModeSnapshot};
 use crate::state::{AppState, TelemetryCmd};
 use mp_actions::{Action, Issued};
 use mp_collectors::process as procs;
@@ -40,6 +42,9 @@ pub struct Profile {
     #[serde(default)]
     pub description: String,
     pub power_scheme: Option<String>,
+    /// Quiet / Balanced / Performance (see the Performance modes page); None leaves it.
+    #[serde(default)]
+    pub perf_mode: Option<Mode>,
     /// "normal" or "saver" (battery saver doubles the app's own intervals).
     pub polling: String,
     #[serde(default)]
@@ -61,6 +66,9 @@ pub struct SystemState {
     pub power_scheme: Option<String>,
     pub polling: String,
     pub priorities: Vec<ProcPriority>,
+    /// Captured only when the profile changes the performance mode.
+    #[serde(default)]
+    pub perf: Option<ModeSnapshot>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -80,8 +88,9 @@ fn builtins() -> Vec<Profile> {
             id: "balanced".into(),
             name: "Balanced".into(),
             builtin: true,
-            description: "Windows Balanced plan, normal monitoring.".into(),
+            description: "Balanced performance mode (Windows power mode and, with the helper, the laptop's fans), normal monitoring.".into(),
             power_scheme: Some(BALANCED.into()),
+            perf_mode: Some(Mode::Balanced),
             polling: "normal".into(),
             priorities: vec![],
         },
@@ -89,8 +98,9 @@ fn builtins() -> Vec<Profile> {
             id: "performance".into(),
             name: "Performance".into(),
             builtin: true,
-            description: "High performance plan if this PC has it, normal monitoring.".into(),
-            power_scheme: Some(HIGH_PERF.into()),
+            description: "Performance mode: best performance power mode and, with the helper, the laptop's Performance thermal mode. Good for games.".into(),
+            power_scheme: Some(BALANCED.into()),
+            perf_mode: Some(Mode::Performance),
             polling: "normal".into(),
             priorities: vec![],
         },
@@ -98,8 +108,9 @@ fn builtins() -> Vec<Profile> {
             id: "quiet".into(),
             name: "Quiet".into(),
             builtin: true,
-            description: "Power saver plan if this PC has it, and this app polls half as often.".into(),
-            power_scheme: Some(POWER_SAVER.into()),
+            description: "Quiet mode: best power efficiency and quiet fans, and this app polls half as often.".into(),
+            power_scheme: Some(BALANCED.into()),
+            perf_mode: Some(Mode::Quiet),
             polling: "saver".into(),
             priorities: vec![],
         },
@@ -213,17 +224,29 @@ fn running_matches(rules: &[PriorityRule]) -> Vec<ProcPriority> {
         .collect()
 }
 
-fn capture(state: &AppState, rules: &[PriorityRule]) -> SystemState {
+fn capture(state: &AppState, profile: Option<&Profile>) -> SystemState {
     SystemState {
         power_scheme: mp_actions::power::active(),
         polling: if state.settings.read().battery_saver { "saver".into() } else { "normal".into() },
-        priorities: running_matches(rules),
+        priorities: profile.map(|p| running_matches(&p.priorities)).unwrap_or_default(),
+        perf: profile.and_then(|p| p.perf_mode).map(|_| perf::snapshot(state)),
     }
 }
 
-fn diff(profile: &Profile, before: &SystemState) -> Vec<DiffItem> {
+fn diff(state: &AppState, profile: &Profile, before: &SystemState) -> Vec<DiffItem> {
     let schemes = mp_actions::power::list();
     let mut out = Vec::new();
+    if let Some(m) = profile.perf_mode {
+        let from = perf::current_label(state);
+        out.push(DiffItem {
+            what: "Performance mode".into(),
+            change: from != m.label(),
+            from,
+            to: m.label().into(),
+            available: true,
+            note: Some("Windows power mode, plus the laptop's thermal and fan mode when the performance helper is installed.".into()),
+        });
+    }
     if let Some(target) = &profile.power_scheme {
         let available = schemes.iter().any(|s| &s.guid == target);
         out.push(DiffItem {
@@ -234,7 +257,7 @@ fn diff(profile: &Profile, before: &SystemState) -> Vec<DiffItem> {
             available,
             note: (!available).then(|| {
                 format!(
-                    "This PC has no {} plan (plans here: {}). Windows 11's power mode slider has no documented API, so it is not changed; use “Open power settings”.",
+                    "This PC has no {} plan (plans here: {}), so the plan is not changed. Use a performance mode instead.",
                     scheme_name(&profile.power_scheme, &schemes),
                     schemes.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(", ")
                 )
@@ -284,13 +307,13 @@ pub async fn prepare_apply_profile(state: S<'_>, id: String) -> Result<Issued, A
     let st = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let profile = all_profiles(&st).into_iter().find(|p| p.id == id).ok_or_else(|| AppError::NotFound("profile not found".into()))?;
-        let before = capture(&st, &profile.priorities);
-        let d = diff(&profile, &before);
+        let before = capture(&st, Some(&profile));
+        let d = diff(&st, &profile, &before);
         let preview = json!({
             "title": format!("Apply the {} profile?", profile.name),
             "diff": d,
             "changes": d.iter().filter(|x| x.change).count(),
-            "note": "Each change is read back after applying. You can revert to the current state afterwards.",
+            "note": "Each change is read back after applying. You can revert to the current state afterwards, and quitting the app reverts it too.",
         });
         Ok(st.tokens.issue(Action::Custom { name: "apply_profile".into(), payload: json!({ "profile": profile, "before": before }) }, preview))
     })
@@ -317,7 +340,13 @@ struct ChangeResult {
     detail: String,
 }
 
-fn apply_state(app: &tauri::AppHandle, state: &AppState, scheme: Option<&str>, polling: &str, prios: &[(u32, u64, String, String)]) -> Vec<ChangeResult> {
+enum PerfChange<'a> {
+    None,
+    To(Mode),
+    Back(&'a ModeSnapshot),
+}
+
+fn apply_state(app: &tauri::AppHandle, state: &AppState, scheme: Option<&str>, perf_change: PerfChange, polling: &str, prios: &[(u32, u64, String, String)]) -> Vec<ChangeResult> {
     let mut results = Vec::new();
     if let Some(g) = scheme {
         if mp_actions::power::active().as_deref() != Some(g) {
@@ -328,6 +357,34 @@ fn apply_state(app: &tauri::AppHandle, state: &AppState, scheme: Option<&str>, p
                 verified: r.is_ok(),
                 detail: match r {
                     Ok(_) => "Active plan read back correctly".into(),
+                    Err(e) => e.to_string(),
+                },
+            });
+        }
+    }
+    // After the plan: Windows applies the power mode on top of the active plan.
+    match perf_change {
+        PerfChange::None => {}
+        PerfChange::To(m) => {
+            let r = perf::apply_mode(state, m);
+            results.push(ChangeResult {
+                what: "Performance mode".into(),
+                ok: r.is_ok(),
+                verified: r.is_ok(),
+                detail: match r {
+                    Ok((done, _)) => format!("{}: {done}", m.label()),
+                    Err(e) => e.to_string(),
+                },
+            });
+        }
+        PerfChange::Back(s) => {
+            let r = perf::put_back(state, s);
+            results.push(ChangeResult {
+                what: "Performance mode".into(),
+                ok: r.is_ok(),
+                verified: r.is_ok(),
+                detail: match r {
+                    Ok(()) => format!("Back to {}", s.mode.map(|m| m.label()).unwrap_or("what it was")),
                     Err(e) => e.to_string(),
                 },
             });
@@ -369,7 +426,8 @@ pub fn execute_apply(app: &tauri::AppHandle, state: &AppState, payload: &Value) 
             Some((p.pid, p.create_time.parse().ok()?, p.name.clone(), rule.priority.clone()))
         })
         .collect();
-    let results = apply_state(app, state, available_scheme, &profile.polling, &prios);
+    let perf_change = profile.perf_mode.map(PerfChange::To).unwrap_or(PerfChange::None);
+    let results = apply_state(app, state, available_scheme, perf_change, &profile.polling, &prios);
     let ok = results.iter().filter(|r| r.verified).count();
     let record = json!({ "profileId": profile.id, "profileName": profile.name, "before": before, "appliedAt": mp_core::now_ms(), "results": results });
     state.store.set_json("profiles.state", &record).map_err(internal)?;
@@ -388,7 +446,7 @@ pub async fn prepare_revert_profile(state: S<'_>) -> Result<Issued, AppError> {
         let rec: Value = st.store.get_json("profiles.state").map_err(internal)?.ok_or_else(|| AppError::NotFound("No profile has been applied, so there is nothing to revert.".into()))?;
         let before: SystemState = serde_json::from_value(rec["before"].clone())?;
         let schemes = mp_actions::power::list();
-        let now = capture(&st, &[]);
+        let now = capture(&st, None);
         let mut d = vec![
             DiffItem {
                 what: "Windows power plan".into(),
@@ -400,6 +458,11 @@ pub async fn prepare_revert_profile(state: S<'_>) -> Result<Issued, AppError> {
             },
             DiffItem { what: "This app's monitoring".into(), from: polling_label(&now.polling), to: polling_label(&before.polling), change: now.polling != before.polling, available: true, note: None },
         ];
+        if let Some(p) = &before.perf {
+            let from = perf::current_label(&st);
+            let to = p.mode.map(|m| m.label().to_string()).unwrap_or_else(|| "What it was before".into());
+            d.insert(0, DiffItem { what: "Performance mode".into(), change: from != to, from, to, available: true, note: None });
+        }
         for p in &before.priorities {
             let cur = procs::priority_of(p.pid).unwrap_or("not running").to_string();
             d.push(DiffItem {
@@ -422,7 +485,8 @@ pub fn execute_revert(app: &tauri::AppHandle, state: &AppState, payload: &Value)
     let before: SystemState = serde_json::from_value(payload["before"].clone())?;
     let prios: Vec<(u32, u64, String, String)> =
         before.priorities.iter().filter_map(|p| Some((p.pid, p.create_time.parse().ok()?, p.name.clone(), p.priority.clone()))).filter(|(_, _, _, pr)| pr != "unknown").collect();
-    let results = apply_state(app, state, before.power_scheme.as_deref(), &before.polling, &prios);
+    let perf_change = before.perf.as_ref().map(PerfChange::Back).unwrap_or(PerfChange::None);
+    let results = apply_state(app, state, before.power_scheme.as_deref(), perf_change, &before.polling, &prios);
     state.store.delete_key("profiles.state").map_err(internal)?;
     let ok = results.iter().filter(|r| r.verified).count();
     Ok((format!("Reverted: {ok} of {} changes verified", results.len()), json!({ "results": results })))
@@ -432,7 +496,7 @@ pub fn execute_revert(app: &tauri::AppHandle, state: &AppState, payload: &Value)
 /// Maroon chose in the Game Centre (a standing choice); always logged by the caller.
 pub fn apply_profile_by_id(app: &tauri::AppHandle, state: &AppState, id: &str) -> Result<(String, Value), AppError> {
     let profile = all_profiles(state).into_iter().find(|p| p.id == id).ok_or_else(|| AppError::NotFound("profile not found".into()))?;
-    let before = capture(state, &profile.priorities);
+    let before = capture(state, Some(&profile));
     execute_apply(app, state, &json!({ "profile": profile, "before": before }))
 }
 
@@ -440,6 +504,15 @@ pub fn apply_profile_by_id(app: &tauri::AppHandle, state: &AppState, id: &str) -
 pub fn revert_profile_silently(app: &tauri::AppHandle, state: &AppState) -> Result<(String, Value), AppError> {
     let rec: Value = state.store.get_json("profiles.state").map_err(internal)?.ok_or_else(|| AppError::NotFound("nothing to revert".into()))?;
     execute_revert(app, state, &json!({ "before": rec["before"] }))
+}
+
+/// On quit (and at start-up after an unclean exit): reverts an applied
+/// profile so the power plan and priorities do not outlast the app.
+pub fn revert_on_exit(app: &tauri::AppHandle, state: &AppState) -> Result<bool, AppError> {
+    if state.store.get_json::<Value>("profiles.state").map_err(internal)?.is_none() {
+        return Ok(false);
+    }
+    revert_profile_silently(app, state).map(|_| true)
 }
 
 // ---- startup items & hand-offs --------------------------------------------------------

@@ -277,7 +277,7 @@ pub fn flush_dns() -> Result<String, AppError> {
 
 /// Runs one program elevated through the UAC prompt and waits for its exit code.
 /// Declining the prompt is reported as `Refused`, so nothing is retried.
-fn run_elevated(exe: &std::path::Path, args: &str, timeout: Duration) -> Result<u32, AppError> {
+pub fn run_elevated(exe: &std::path::Path, args: &str, timeout: Duration) -> Result<u32, AppError> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, GetLastError, WAIT_OBJECT_0};
     use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};

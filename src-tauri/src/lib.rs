@@ -98,6 +98,24 @@ pub fn run() {
             automation::spawn(handle.clone(), state.clone());
             games::spawn(handle.clone(), state.clone());
             activity::spawn(state.clone());
+            {
+                // A restore point still saved here means the app did not quit
+                // cleanly last time: put the original performance settings back.
+                let st = state.clone();
+                let h = handle.clone();
+                std::thread::spawn(move || {
+                    match commands::performance::revert_on_exit(&h, &st) {
+                        Ok(true) => tracing::info!("profile reverted after an unclean exit"),
+                        Ok(false) => {}
+                        Err(e) => tracing::warn!("profile revert at start-up: {e}"),
+                    }
+                    match commands::perf::restore(&st) {
+                        Ok(true) => tracing::info!("performance settings restored after an unclean exit"),
+                        Ok(false) => {}
+                        Err(e) => tracing::warn!("restore at start-up: {e}"),
+                    }
+                });
+            }
             overlay::apply_hotkeys(&handle, &state.settings());
             if start_minimized {
                 if let Some(w) = app.get_webview_window("main") {
@@ -215,6 +233,12 @@ pub fn run() {
             commands::toolkit::get_leak_watch,
             commands::gpu::get_dual_gpu,
             commands::gpu::prepare_gpu_prefs,
+            commands::perf::get_perf,
+            commands::perf::get_perf_live,
+            commands::perf::stop_perf_live,
+            commands::perf::prepare_perf_mode,
+            commands::perf::prepare_perf_restore,
+            commands::perf::prepare_perf_helper,
             commands::toolkit::get_app_usage,
             commands::toolkit::get_heaviest_app,
             commands::toolkit::prepare_end_app,
@@ -226,8 +250,25 @@ pub fn run() {
             commands::toolkit::prepare_flush_dns,
             commands::toolkit::open_help_link,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Maroon's Personal");
+        .build(tauri::generate_context!())
+        .expect("error while building Maroon's Personal")
+        .run(|app, event| {
+            // Quitting puts back any performance mode the app changed, so the
+            // app has no lasting effect once it is closed.
+            if let tauri::RunEvent::Exit = event {
+                let st = app.state::<Arc<AppState>>();
+                match commands::performance::revert_on_exit(app, &st) {
+                    Ok(true) => tracing::info!("profile reverted on exit"),
+                    Ok(false) => {}
+                    Err(e) => tracing::warn!("profile revert on exit: {e}"),
+                }
+                match commands::perf::restore(&st) {
+                    Ok(true) => tracing::info!("performance settings restored on exit"),
+                    Ok(false) => {}
+                    Err(e) => tracing::warn!("restore on exit: {e}"),
+                }
+            }
+        });
 }
 
 pub fn show_main(app: &tauri::AppHandle) {

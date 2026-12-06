@@ -28,6 +28,7 @@ const AiPage = lazy(() => import("@/features/ai/AiPage"));
 const RightNowPage = lazy(() => import("@/features/toolkit/RightNowPage"));
 const MemoryPage = lazy(() => import("@/features/toolkit/MemoryPage"));
 const DualGpuPage = lazy(() => import("@/features/gpu/DualGpuPage"));
+const PerformanceModesPage = lazy(() => import("@/features/perf/PerformanceModesPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 30_000 } },
@@ -96,6 +97,7 @@ export default function App() {
                 <Route path="/right-now" element={<PageFrame><RightNowPage /></PageFrame>} />
                 <Route path="/memory" element={<PageFrame><MemoryPage /></PageFrame>} />
                 <Route path="/gpus" element={<PageFrame><DualGpuPage /></PageFrame>} />
+                <Route path="/modes" element={<PageFrame><PerformanceModesPage /></PageFrame>} />
                 {NAV.filter((n) => PENDING_SUMMARY[n.path]).map((n) => (
                   <Route key={n.path} path={n.path} element={<PageFrame><ModulePending item={n} summary={PENDING_SUMMARY[n.path]!} /></PageFrame>} />
                 ))}
