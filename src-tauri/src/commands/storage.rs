@@ -277,3 +277,140 @@ pub fn execute_delete_files(payload: &Value) -> Result<(String, Value), AppError
         serde_json::to_value(&rep)?,
     ))
 }
+
+// ---- undo and Safety Net ----------------------------------------------------------------
+
+use mp_actions::safetynet::{self, RestoreReport};
+
+const UNDONE_KEY: &str = "cleanup.undone";
+/// Safety Net runs older than this are emptied when the app starts.
+pub const SAFETY_NET_DAYS: u32 = 7;
+
+struct Removal {
+    ts: i64,
+    removed: Vec<(String, u64)>,
+    net: Vec<String>,
+    net_runs: Vec<String>,
+}
+
+fn pairs(v: &Value) -> Vec<(String, u64)> {
+    v.as_array().map(|a| a.iter().filter_map(|x| Some((x.get(0)?.as_str()?.to_string(), x.get(1)?.as_u64().unwrap_or(0)))).collect()).unwrap_or_default()
+}
+
+fn undone(state: &AppState) -> Vec<i64> {
+    state.store.get_json(UNDONE_KEY).ok().flatten().unwrap_or_default()
+}
+
+fn removal_of(state: &AppState, log_id: i64) -> Result<Removal, AppError> {
+    let e = state.store.event(log_id).map_err(internal)?.ok_or_else(|| AppError::NotFound("That history entry no longer exists".into()))?;
+    if !(e.kind == "cleanup.run" || e.kind == "files.delete") || !e.ok {
+        return Err(AppError::Invalid("Only file removals can be undone".into()));
+    }
+    if undone(state).contains(&log_id) {
+        return Err(AppError::Invalid("This removal was already undone".into()));
+    }
+    let r = &e.details["result"];
+    if r["permanent"] == true {
+        return Err(AppError::Invalid("These files were deleted permanently, so they cannot be put back".into()));
+    }
+    let mut net_runs: Vec<String> = r["safetyNetRuns"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+    net_runs.extend(r["safetyNetRun"].as_str().map(String::from));
+    Ok(Removal { ts: e.ts, removed: pairs(&r["removed"]), net: pairs(&r["safetyNet"]).into_iter().map(|(p, _)| p).collect(), net_runs })
+}
+
+#[tauri::command]
+pub fn prepare_undo_removal(state: S, log_id: i64) -> Result<Issued, AppError> {
+    let r = removal_of(&state, log_id)?;
+    if r.removed.is_empty() {
+        return Err(AppError::Invalid("Nothing was removed in that run".into()));
+    }
+    let preview = json!({
+        "title": format!("Put back {} file(s)?", r.removed.len()),
+        "files": r.removed.len(),
+        "totalBytes": r.removed.iter().map(|(_, s)| s).sum::<u64>(),
+        "note": "Each file goes back to the folder it was removed from, from the Recycle Bin (or the Safety Net). If something new now has the same name, it is left alone and that file is skipped. Files already emptied from the Recycle Bin cannot come back.",
+    });
+    Ok(state.tokens.issue(Action::Custom { name: "undo_removal".into(), payload: json!({ "logId": log_id }) }, preview))
+}
+
+fn merge(a: &mut RestoreReport, b: RestoreReport) {
+    a.restored.extend(b.restored);
+    a.collisions.extend(b.collisions);
+    a.missing.extend(b.missing);
+    a.failed.extend(b.failed);
+}
+
+pub fn execute_undo_removal(state: &AppState, payload: &Value) -> Result<(String, Value), AppError> {
+    let log_id = payload["logId"].as_i64().ok_or_else(|| AppError::Invalid("logId".into()))?;
+    let r = removal_of(state, log_id)?;
+    let from_bin: Vec<String> = r.removed.iter().map(|(p, _)| p.clone()).filter(|p| !r.net.contains(p)).collect();
+    // The log is written after the run, so allow for a long run before it.
+    let mut rep = safetynet::restore_from_bin(&from_bin, r.ts / 1000 - 3600);
+    for run in &r.net_runs {
+        merge(&mut rep, safetynet::restore_run(run, Some(&r.net)));
+    }
+    let mut ids = undone(state);
+    ids.push(log_id);
+    state.store.set_json(UNDONE_KEY, &ids).map_err(internal)?;
+    let total = r.removed.len();
+    if rep.restored.is_empty() {
+        let why = if !rep.missing.is_empty() { "they are no longer in the Recycle Bin" } else if !rep.collisions.is_empty() { "new files now have the same names" } else { "Windows refused" };
+        return Err(AppError::Refused(format!("None of the {total} file(s) could be put back: {why}")));
+    }
+    let mut s = format!("Put back {} of {total} file(s)", rep.restored.len());
+    if !rep.missing.is_empty() {
+        s += &format!(", {} no longer in the Recycle Bin", rep.missing.len());
+    }
+    if !rep.collisions.is_empty() {
+        s += &format!(", {} skipped (a new file has the same name)", rep.collisions.len());
+    }
+    Ok((s, json!({ "undoOf": log_id, "report": rep })))
+}
+
+#[tauri::command]
+pub fn get_undone_removals(state: S) -> Vec<i64> {
+    undone(&state)
+}
+
+#[tauri::command]
+pub async fn get_safety_net() -> Result<Vec<safetynet::NetRun>, AppError> {
+    tauri::async_runtime::spawn_blocking(safetynet::runs).await.map_err(internal)
+}
+
+#[tauri::command]
+pub fn prepare_safety_net(state: S, run_id: String, restore: bool) -> Result<Issued, AppError> {
+    let run = safetynet::runs().into_iter().find(|r| r.id == run_id).ok_or_else(|| AppError::NotFound("That Safety Net run is gone".into()))?;
+    let preview = if restore {
+        json!({ "title": format!("Put back {} file(s) from the Safety Net?", run.files), "files": run.files, "totalBytes": run.bytes, "note": "Each file goes back where it was. Anything new with the same name is left alone." })
+    } else {
+        json!({
+            "title": format!("Empty this Safety Net run ({} file(s))?", run.files),
+            "files": run.files,
+            "totalBytes": run.bytes,
+            "warning": "These files are deleted permanently and cannot be restored. This frees the space.",
+        })
+    };
+    Ok(state.tokens.issue(Action::Custom { name: "safety_net".into(), payload: json!({ "runId": run_id, "restore": restore }) }, preview))
+}
+
+pub fn execute_safety_net(payload: &Value) -> Result<(String, Value), AppError> {
+    let id = payload["runId"].as_str().unwrap_or_default();
+    if payload["restore"] == true {
+        let rep = safetynet::restore_run(id, None);
+        Ok((format!("Put back {} file(s) from the Safety Net", rep.restored.len()), serde_json::to_value(&rep)?))
+    } else {
+        let sys = PathBuf::from(std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into()) + "\\");
+        let before = mp_actions::files::free_space(&sys);
+        let (n, bytes) = safetynet::purge_run(id);
+        let after = mp_actions::files::free_space(&sys);
+        Ok((format!("Emptied {n} file(s) from the Safety Net ({})", mp_core::units::fmt_bytes(bytes)), json!({ "files": n, "estimatedBytes": bytes, "measuredFreeSpaceChange": before.zip(after).map(|(b, a)| a as i64 - b as i64) })))
+    }
+}
+
+/// At start-up: empties Safety Net runs past their retention, and logs it.
+pub fn purge_old_safety_net(state: &AppState) {
+    let (n, bytes) = safetynet::purge_older_than(SAFETY_NET_DAYS);
+    if n > 0 {
+        let _ = state.store.log_event("cleanup.safety_net", &format!("Emptied {n} file(s) older than {SAFETY_NET_DAYS} days from the Safety Net ({})", mp_core::units::fmt_bytes(bytes)), &json!({ "files": n, "estimatedBytes": bytes }), true);
+    }
+}

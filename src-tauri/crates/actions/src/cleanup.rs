@@ -221,6 +221,9 @@ pub struct RunReport {
     pub skipped_in_use: usize,
     pub refused: usize,
     pub categories: Vec<serde_json::Value>,
+    /// Files moved to the Safety Net because the Recycle Bin could not take them.
+    pub safety_net: Vec<(String, u64)>,
+    pub safety_net_runs: Vec<String>,
     /// Free space after − before on the drive holding the files (None if unreadable).
     pub measured_free_space_change: Option<i64>,
 }
@@ -249,6 +252,8 @@ pub fn run(previews: &[CategoryPreview], chosen: &[String], permanent: bool) -> 
             "skippedInUse": r.failed.len(), "refused": r.refused, "emptyFoldersRemoved": dirs,
         }));
         rep.removed.extend(r.removed);
+        rep.safety_net.extend(r.safety_net);
+        rep.safety_net_runs.extend(r.safety_net_run);
     }
     let after = first_root.as_deref().and_then(crate::files::free_space);
     rep.measured_free_space_change = before.zip(after).map(|(b, a)| a as i64 - b as i64);

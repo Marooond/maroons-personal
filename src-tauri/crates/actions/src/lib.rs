@@ -16,6 +16,8 @@ pub mod shell;
 #[cfg(windows)]
 pub mod paths;
 #[cfg(windows)]
+pub mod safetynet;
+#[cfg(windows)]
 pub mod files;
 #[cfg(windows)]
 pub mod cleanup;

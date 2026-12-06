@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-undone-removals"
+description = "Enables the get_undone_removals command without any pre-configured scope."
+commands.allow = ["get_undone_removals"]
+
+[[permission]]
+identifier = "deny-get-undone-removals"
+description = "Denies the get_undone_removals command without any pre-configured scope."
+commands.deny = ["get_undone_removals"]

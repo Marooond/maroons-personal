@@ -469,3 +469,24 @@ set is the figure Task Manager shows. Measured with `scratchpad/perf.ps1` and `t
   verified above).
 - Restore on quit from the tray, and removing the helper from the page (both need clicks in the app; the functions they call were
   verified above).
+
+---
+
+## M11 — Clean Up (in progress, branch `feature/m11-cleanup`)
+### Built
+- **Undo** for every recycled removal (temp cleanup and duplicate deletion): Storage → Clean up → history → *Undo…* puts each file
+  back from the Recycle Bin (via `IFileOperation` restore). Each file is matched by its original path and deletion time; existing
+  files are never overwritten. Each removal can be undone once; permanent deletions are not offered.
+- **Safety Net**: files the Recycle Bin cannot take are moved to a hidden `.MaroonsPersonal-SafetyNet` folder on the same drive
+  instead. Those are files bigger than the bin's per-drive `MaxCapacity`, files on a bin set to `NukeOnDelete`, and files on drives
+  without a bin. The move is a rename, so it is instant and byte-identical. Each run has a `manifest.jsonl`. The panel offers
+  *Put back…* and *Empty…*; runs older than 7 days are emptied at the next start and logged.
+- Fixed: such files used to be reported as "in use or locked" after the bin refused them.
+- History now includes duplicate deletions (`files.delete`), not only cleanups.
+### Verified
+- Rust `safetynet` tests: move in → listed → collision refused → restored byte-identical (100 kB pattern), purge deletes only
+  listed files and refuses `../` run ids, bin limits read for the system drive. Live (ignored) test: a file recycled to the real
+  Recycle Bin and put back with identical bytes.
+- Vitest `storage/undo` (which history entries offer Undo).
+### Not yet verified
+- The Undo and Safety Net buttons in the running app (need clicks; the functions they call are tested above).

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { ChevronRight, Copy, FolderOpen, FolderSearch, HardDrive, Play, Plus, Square, Trash2, X } from "lucide-react";
+import { ChevronRight, Copy, FolderOpen, FolderSearch, HardDrive, Play, Plus, Square, Trash2, Undo2, X } from "lucide-react";
 import { Page, PageHeader } from "@/components/PageHeader";
 import { Bar, Button, Input, Panel, TabPanel, Tabs, Toggle, Tip, cx, toneFor } from "@/components/ui";
 import { StatusChip } from "@/components/Provenance";
@@ -13,6 +13,7 @@ import { cancelJob, useJob } from "@/lib/jobs";
 import { toast } from "@/lib/toast";
 import type { Reading } from "@/lib/reading";
 import type { AppInfo, LogEntry } from "@/lib/types";
+import { canUndo, type Removal } from "./undo";
 import * as f from "@/lib/format";
 import { squarify } from "./treemap";
 
@@ -480,7 +481,22 @@ function Cleanup() {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [openCat, setOpenCat] = useState<string | null>(null);
   const [permanent, setPermanent] = useState(false);
-  const history = useQuery({ queryKey: ["cleanup-history"], queryFn: () => invoke<LogEntry[]>("get_events", { kindPrefix: "cleanup.", limit: 20 }), enabled: inTauri });
+  const history = useQuery({
+    queryKey: ["cleanup-history"],
+    queryFn: async () => {
+      const [a, b] = await Promise.all([invoke<LogEntry[]>("get_events", { kindPrefix: "cleanup.", limit: 20 }), invoke<LogEntry[]>("get_events", { kindPrefix: "files.", limit: 20 })]);
+      return [...a, ...b].sort((x, y) => y.id - x.id).slice(0, 20);
+    },
+    enabled: inTauri,
+  });
+  const undone = useQuery({ queryKey: ["cleanup-undone"], queryFn: () => invoke<number[]>("get_undone_removals"), enabled: inTauri });
+  const refreshAll = () => {
+    for (const k of ["cleanup-history", "cleanup-undone", "safety-net", "recycle-bin"]) void qc.invalidateQueries({ queryKey: [k] });
+  };
+  const undo = async (id: number) => {
+    const r = await runAction(() => invoke<Issued>("prepare_undo_removal", { logId: id }), { confirmLabel: "Put back" });
+    if (r) refreshAll();
+  };
   const scan = async () => {
     try {
       setJobId(await invoke<string>("start_cleanup_preview"));
@@ -592,14 +608,23 @@ function Cleanup() {
       <Panel title="Recycle Bin">
         <RecycleBin onEmpty={emptyBin} />
       </Panel>
+      <SafetyNet onChange={refreshAll} />
       <Panel title="Cleanup history">
         {history.data?.length ? (
           <ul className="space-y-2 text-xs">
             {history.data.map((e) => (
               <li key={e.id} className="rounded-lg bg-panel-2 p-2">
-                <div className="flex justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className={e.ok ? "text-text" : "text-crit"}>{e.summary}</span>
-                  <span className="text-muted">{f.dateTime(e.ts)}</span>
+                  <span className="flex items-center gap-2 whitespace-nowrap text-muted">
+                    {canUndo(e) && !undone.data?.includes(e.id) && (
+                      <Button size="sm" variant="ghost" onClick={() => void undo(e.id)} icon={<Undo2 className="size-3.5" />}>
+                        Undo…
+                      </Button>
+                    )}
+                    {undone.data?.includes(e.id) && <span>Undone</span>}
+                    {f.dateTime(e.ts)}
+                  </span>
                 </div>
                 <HistoryDetails e={e} />
               </li>
@@ -613,14 +638,50 @@ function Cleanup() {
   );
 }
 
+
+function SafetyNet({ onChange }: { onChange: () => void }) {
+  const q = useQuery({ queryKey: ["safety-net"], queryFn: () => invoke<{ id: string; drive: string; created: number; files: number; bytes: number }[]>("get_safety_net"), enabled: inTauri });
+  const runs = (q.data ?? []).filter((r) => r.files > 0);
+  if (!runs.length) return null;
+  const act = async (id: string, restore: boolean) => {
+    const r = await runAction(() => invoke<Issued>("prepare_safety_net", { runId: id, restore }), { confirmLabel: restore ? "Put back" : "Empty", danger: !restore });
+    if (r) onChange();
+  };
+  return (
+    <Panel title="Safety Net">
+      <p className="mb-2 text-xs text-muted">
+        Files too big for the Recycle Bin were moved here (a hidden folder on the same drive) instead of being deleted. They still use their space until emptied, and are emptied automatically after 7 days.
+      </p>
+      <ul className="space-y-2 text-sm">
+        {runs.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-panel-2 p-2">
+            <span>
+              {f.dateTime(r.created)} · drive {r.drive} · <span className="num">{f.num(r.files)}</span> file(s), <span className="num font-semibold">{f.bytes(r.bytes)}</span>
+            </span>
+            <span className="flex gap-2">
+              <Button size="sm" onClick={() => void act(r.id, true)} icon={<Undo2 className="size-3.5" />}>
+                Put back…
+              </Button>
+              <Button size="sm" variant="danger" onClick={() => void act(r.id, false)} icon={<Trash2 className="size-3.5" />}>
+                Empty…
+              </Button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 function HistoryDetails({ e }: { e: LogEntry }) {
   const [open, setOpen] = useState(false);
-  const r = (e.details as { result?: { removed?: [string, number][]; measuredFreeSpaceChange?: number | null; estimatedBytes?: number; skippedInUse?: number } })?.result;
+  const r = (e.details as { result?: Removal })?.result;
   if (!r) return null;
   return (
     <div className="mt-1 text-muted">
       Estimated {f.bytes(r.estimatedBytes ?? 0)} · measured free-space change {r.measuredFreeSpaceChange == null ? "N/A" : f.bytes(r.measuredFreeSpaceChange)}
       {r.skippedInUse ? ` · ${r.skippedInUse} skipped (in use)` : ""}
+      {r.safetyNet?.length ? ` · ${r.safetyNet.length} too big for the Recycle Bin, moved to the Safety Net` : ""}
       {r.removed && r.removed.length > 0 && (
         <>
           {" · "}
