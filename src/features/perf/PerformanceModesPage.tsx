@@ -64,8 +64,8 @@ function Live({ info }: { info: PerfInfo }) {
           value={dgpu?.temperature.value != null ? `${Math.round(dgpu.temperature.value)} °C` : l?.gpuTemp != null ? `${l.gpuTemp} °C` : "—"}
           sub={dgpu?.powerW.value != null ? `${dgpu.powerW.value.toFixed(0)} W${dgpu.clockMhz.value ? ` · ${Math.round(dgpu.clockMhz.value)} MHz` : ""}` : dgpu?.temperature.note ?? undefined}
         />
-        <Stat label="Fan 1" value={fanText(l?.fan1)} sub={l ? undefined : helperNote} />
-        <Stat label="Fan 2" value={fanText(l?.fan2)} sub={l ? undefined : helperNote} />
+        <Stat label="CPU fan" value={fanText(l?.fan1)} sub={l ? (l.fan1 == null ? "Not reported by this laptop" : undefined) : helperNote} />
+        <Stat label="GPU fan" value={fanText(l?.fan2)} sub={l ? (l.fan2 == null ? "Not reported by this laptop" : undefined) : helperNote} />
         <Stat label="Legion mode" value={thermalLabel(l?.mode)} sub={l ? "Fn+Q changes it too" : helperNote} />
         <Stat label="Windows power mode" value={info.powerMode ? MODES.find((m) => m.power === info.powerMode)?.powerLabel ?? "—" : "Custom"} sub={info.powerPlan ? `Plan: ${info.powerPlan}` : undefined} />
       </div>

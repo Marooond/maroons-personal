@@ -486,4 +486,41 @@ mod tests {
         assert_eq!(during, Some(target));
         assert_eq!(after.to_lowercase(), before.to_lowercase());
     }
+
+    /// Installs the helper if needed (UAC prompt), then reads status, writes the
+    /// current thermal mode back (no change) and streams a few live readings:
+    /// `cargo test -p mp-actions perf::tests::helper_end_to_end -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn helper_end_to_end() {
+        let st = helper_state();
+        if !st.installed || st.outdated {
+            let user = format!("{}\\{}", std::env::var("USERDOMAIN").unwrap(), std::env::var("USERNAME").unwrap());
+            install_helper(&user).unwrap();
+        }
+        println!("state {:?}", helper_state());
+        let s = request("status", None, Duration::from_secs(20)).unwrap();
+        println!("status {s}");
+        let m = ThermalMode::from_code(s["mode"].as_i64().unwrap()).unwrap();
+        let s2 = request("set_mode", Some(m), Duration::from_secs(20)).unwrap();
+        println!("set same mode {s2}");
+        assert_eq!(s2["mode"], s["mode"]);
+        let other = if m == ThermalMode::Balanced { ThermalMode::Quiet } else { ThermalMode::Balanced };
+        let s3 = request("set_mode", Some(other), Duration::from_secs(20)).unwrap();
+        let s4 = request("set_mode", Some(m), Duration::from_secs(20)).unwrap();
+        println!("switched to {other:?}: {s3}; back: {s4}");
+        assert_eq!(s3["mode"].as_u64(), Some(other.code() as u64));
+        assert_eq!(s4["mode"], s["mode"]);
+        let t0 = Instant::now();
+        let mut got = 0;
+        while t0.elapsed() < Duration::from_secs(14) {
+            if let Some(v) = watch_status().unwrap() {
+                println!("live {v}");
+                got += 1;
+            }
+            std::thread::sleep(Duration::from_secs(2));
+        }
+        stop_watch();
+        assert!(got > 0, "no live readings");
+    }
 }

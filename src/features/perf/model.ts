@@ -18,6 +18,8 @@ export interface PerfLive {
   fanCount: number | null;
   fan1: number | null;
   fan2: number | null;
+  /** Where the fan speeds came from ("feature" on newer Legions); null when not reported. */
+  fanSource: "feature" | "gamezone" | null;
   cpuTemp: number | null;
   gpuTemp: number | null;
   at: number;

@@ -29,12 +29,32 @@ function Read-U($gz, $method) {
   try { [int](Invoke-CimMethod -InputObject $gz -MethodName $method).Data } catch { $null }
 }
 
+# Newer Legions report live fan speeds through LENOVO_OTHER_METHOD (read only).
+$script:other = $null
+try { $script:other = Get-CimInstance -Namespace root\WMI -ClassName LENOVO_OTHER_METHOD -ErrorAction Stop | Select-Object -First 1 } catch { }
+
+function Read-Feature([uint32]$id) {
+  if (-not $script:other) { return $null }
+  try { [int](Invoke-CimMethod -InputObject $script:other -MethodName GetFeatureValue -Arguments @{ IDs = $id }).value } catch { $null }
+}
+
+function Get-Fans($gz) {
+  $f1 = Read-Feature 0x04030001
+  $f2 = Read-Feature 0x04030002
+  if ($null -ne $f1 -or $null -ne $f2) { return @($f1, $f2, 'feature') }
+  # Older models: GameZone, but only when it says it has fans (0 means "not reported").
+  if ((Read-U $gz 'GetFanCount') -gt 0) { return @((Read-U $gz 'GetFan1Speed'), (Read-U $gz 'GetFan2Speed'), 'gamezone') }
+  @($null, $null, $null)
+}
+
 function Get-Status($gz) {
+  $fans = Get-Fans $gz
   [ordered]@{
     mode     = Read-U $gz 'GetSmartFanMode'
     fanCount = Read-U $gz 'GetFanCount'
-    fan1     = Read-U $gz 'GetFan1Speed'
-    fan2     = Read-U $gz 'GetFan2Speed'
+    fan1     = $fans[0]
+    fan2     = $fans[1]
+    fanSource = $fans[2]
     cpuTemp  = Read-U $gz 'GetCPUTemp'
     gpuTemp  = Read-U $gz 'GetGPUTemp'
     at       = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()

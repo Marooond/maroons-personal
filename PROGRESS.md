@@ -437,19 +437,27 @@ set is the figure Task Manager shows. Measured with `scratchpad/perf.ps1` and `t
 
 ---
 
-## Performance modes and fan control (in progress → needs a person at the PC for the last checks)
+## Performance modes and fan control ✅
 ### Built
 - `/modes`: Quiet / Balanced / Performance switch the Windows power mode (powrprof overlay, no admin) and, on Lenovo Legion, the firmware
-  thermal/fan mode (GameZone `SetSmartFanMode` 1/2/3, the same as Fn+Q). Live panel: CPU load and clock, CPU temperature and both fan
-  speeds (from the Legion firmware), GPU load/temperature/power/clock (NVML).
+  thermal/fan mode (GameZone `SetSmartFanMode` 1/2/3, the same as Fn+Q). Live panel: CPU load and clock, CPU temperature, CPU and GPU
+  fan speeds (from the Legion firmware), GPU load/temperature/power/clock (NVML).
+- Fan speeds come from `LENOVO_OTHER_METHOD.GetFeatureValue` (0x04030001 CPU fan, 0x04030002 GPU fan) on newer Legions. GameZone
+  `GetFan1Speed` is only used when `GetFanCount` > 0: on the 16APH8 it reports 0 fans and 0 RPM while the fans spin at 4,300 RPM, so
+  it is not trusted. When neither source answers, the page says "Not reported by this laptop" instead of showing 0.
 - Optional helper for the admin-only Legion calls: a readable PowerShell script installed with one UAC prompt into Program Files
   (admin-only writable; its SHA-256 is checked before copying), registered as a scheduled task with **no triggers** (S4U, highest
   privileges, startable only by the user). It handles `status`, `set_mode` (1–3 only) and `watch` (live readings while the page is open,
-  exiting ~8 s after the page closes). Removable from the page.
+  exiting ~8 s after the page closes). Removable from the page; an outdated copy is flagged with a Reinstall button.
 - Zero lasting effect: the state before the first switch is saved; quitting restores it; after a crash or shutdown it is restored at
   the next start.
-### Verified
-- Without admin on Maroon's PC: power mode read as Best performance; the Legion interface is detected; helper state reported correctly.
-- Tests: Rust `perf` (5 + 1 ignored live check), Vitest `perf/model` (3). tsc clean, Vitest 61/61.
-### Not yet verified (needs someone to approve the UAC prompt)
-- Installing the helper, switching modes end to end, live fan/temperature readings, restore on quit, and removing the helper.
+### Verified on Maroon's PC (Legion Slim 5 16APH8)
+- Power mode round trip without admin: Best performance → Balanced (read back) → Best performance (`power_mode_round_trip`).
+- Helper installed through the UAC prompt (twice: first install and the update to the newer fan source). The task exists with no
+  triggers and state Ready, and no helper process remained after each request or watch.
+- `status`: mode 3, CPU 76–78 °C, GPU 44 °C, fans 4,300 RPM. `set_mode` Performance → Balanced (read back 2) → Performance (read back 3).
+  `watch`: 6 readings in 14 s with fans falling 4,300 → 3,300 RPM as the CPU cooled (`helper_end_to_end`).
+- Tests: Rust `perf` (5 + 3 ignored live checks), Vitest `perf/model` (3).
+### Not yet verified
+- Restore on quit from the tray, and removing the helper from the page (both need clicks in the app; the functions they call were
+  verified above).
